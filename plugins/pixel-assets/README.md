@@ -13,6 +13,12 @@
 
 등록하지 않고 바로 그려 달라고 하면 등록부터 합니다.
 
+## 설치와 새 판
+
+claude.ai의 플러그인 화면에서 **Add → Add marketplace**로 `flashwade03/pixel-assets`를 추가하고, 목록에 나온 이 플러그인을 **Add** 합니다. **Sync automatically**를 켜 두면 새 판이 계정에 저절로 들어오고, 바로 받고 싶으면 **Check for updates**를 누릅니다. 새 판은 새로 시작하는 대화부터 쓰입니다.
+
+컴퓨터의 클로드 코드에서는 `claude plugin install pixel-assets --marketplace flashwade03/pixel-assets`입니다.
+
 ## 게임 카드에 들어가는 것
 
 | | 무엇 |
