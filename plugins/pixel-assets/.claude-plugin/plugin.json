@@ -1,10 +1,10 @@
 {
   "name": "pixel-assets",
   "displayName": "Pixel Assets",
-  "version": "1.1.3",
-  "description": "시안 한 장을 게임에 바로 세울 1배 도트 그림(보스, 적, 인물, 소품)으로 만든다. 게임마다 게임 카드(진짜 화면, 아트 테마, 개발자가 중요하게 보는 것)를 두고 거기에 맞춰 그린다.",
+  "version": "1.2.0",
+  "description": "시안 한 장을 게임에 바로 쓸 1배 도트 그림(보스, 적, 인물, 소품, 그리고 바닥·벽·먼 풍경과 노멀맵)으로 만든다. 게임마다 게임 카드(진짜 화면, 아트 테마, 개발자가 중요하게 보는 것)를 두고 거기에 맞춰 그린다.",
   "author": { "name": "flashwade03" },
   "repository": "https://github.com/flashwade03/pixel-assets",
   "license": "MIT",
-  "keywords": ["pixel-art", "game-assets", "sprite", "props", "concept-art"]
+  "keywords": ["pixel-art", "game-assets", "sprite", "props", "tiles", "background", "normal-map", "concept-art"]
 }

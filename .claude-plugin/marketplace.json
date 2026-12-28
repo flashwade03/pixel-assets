@@ -6,9 +6,9 @@
     {
       "name": "pixel-assets",
       "source": "./plugins/pixel-assets",
-      "description": "시안 한 장을 게임에 바로 세울 1배 도트 그림으로 만든다. 게임마다 게임 카드(진짜 화면, 아트 테마, 개발자가 중요하게 보는 것)를 두고 거기에 맞춰 그린다.",
+      "description": "시안 한 장을 게임에 바로 쓸 1배 도트 그림(보스, 적, 인물, 소품, 그리고 바닥·벽·먼 풍경과 노멀맵)으로 만든다. 게임마다 게임 카드(진짜 화면, 아트 테마, 개발자가 중요하게 보는 것)를 두고 거기에 맞춰 그린다.",
       "category": "design",
-      "keywords": ["pixel-art", "game-assets", "sprite", "concept-art"]
+      "keywords": ["pixel-art", "game-assets", "sprite", "tiles", "background", "normal-map", "concept-art"]
     }
   ]
 }

@@ -13,8 +13,11 @@ python stage.py <작업 폴더> 가=a/out/pic.png 나=b/out/pic.png …   [--bli
 python stage.py <작업 폴더> a=a/out/pic.png b=b/out/pic.png … --judge
     사정을 모르는 심사자에게 줄 그림. 하나씩 따로 세워, 뜻 없는 폴더에 1.png, 2.png …로 낸다. 디벨롭은 시안도 섞는다. 기준 그림이 있으면
     그것과 섞어 번호만 붙인 함께.png도 낸다(다른 게임에서 온 것 같은 그림이 있는지 묻는 그림). 지킬 것에 실루엣이 있으면 까만 1_그림자.png도 낸다. 짝은 show/judge_key.json에만 적는다
+    배경(바닥, 벽, 먼 풍경)이면 위의 것들 대신 이것이 나온다: 깐_가.png(진짜 게임 화면에 깐 것), 깐_가_옮긴.png(먼 풍경의 겹이 서로 다르게 흘러간 것), 깐_지금.png(지금 게임의 그 자리),
+    시안과_가.png(같은 크기의 시안 조각과 나란히. 넓은 띠는 위아래로), 빛_가.png(노멀맵이 있으면. 등불 하나를 켜고 위는 노멀맵 없이, 아래는 노멀맵으로). 다른 자리에도 깔아 보려면 --on "뒷마당" --out show/뒷마당
 python stage.py <그림 폴더> 석등=석등/석등.png 비석=비석/비석.png … --set
     작업 폴더가 서로 다른 그림을 저마다의 발밑으로 한 줄에 세운다 → show/한벌.png (자리가 모자라면 한벌_2.png). 크기와 빛과 화풍이 한 벌로 보이는지 본다
+    배경이 섞여 있으면 그것부터 화면에 깔고 나머지를 그 위에 세운다
 
 화면, 빛, 설 자리는 게임 카드(game-card/)에서 온다. 게임이 바뀌면 카드의 그림을 새로 뜬다(references/game.md).
 """
@@ -113,9 +116,15 @@ def placed(G, im, foot, wide=0, spots=None):
 
 def together(G, T, out):
     """작업 폴더가 서로 다른 그림을 저마다의 발밑으로 한 줄에. 자리가 모자라면 다음 장으로 넘긴다"""
-    L = []
+    L = []; B = []
     for k, p in T:
-        im = Image.open(p).convert('RGBA'); d = climb(os.path.dirname(os.path.abspath(p)), lambda q: q if os.path.exists(os.path.join(q, 'asset.json')) else None); S = Asset(d) if d else None; L.append((k, im, S.foot if S and im.size == (S.W, S.H) else sole(im)))
+        im = Image.open(p).convert('RGBA'); d = climb(os.path.dirname(os.path.abspath(p)), lambda q: q if os.path.exists(os.path.join(q, 'asset.json')) else None); S = Asset(d) if d else None
+        if S and S.back: B.append((S, p)); continue
+        L.append((k, im, S.foot if S and im.size == (S.W, S.H) else sole(im)))
+    if B:
+        import lay; g = lay.screen(G, B)
+        if not L: up(lay.stand(B[0][0], g), G.zoom).save(os.path.join(out, '한벌.png')); print(os.path.join(out, '한벌.png')); return
+        G._s['row'] = (g, *G.scene('row')[1:])
     N = names([k for k, *_ in L]); L = [(N[k], i, f) for k, i, f in L]; n = 0
     def pages(k):
         G.k = k; q = L; c = 0
@@ -134,21 +143,23 @@ def names(ks):
 
 
 def tag(im, text, x, y, z, k=2):
-    """점 글꼴로 이름표. (x, y)는 화면의 자리, 글자는 k배"""
-    d = ImageDraw.Draw(im); g = [_L[c] if c in _L else {'w': 6, 'x': 0, 'y': 0, 'r': []} for c in text]; w = sum(c['w'] for c in g) * k; px = [(x - w / 2 + (sum(t['w'] for t in g[:i]) + c['x'] + a) * k, y + (c['y'] + b) * k) for i, c in enumerate(g) for b, r in enumerate(c['r']) for a, v in enumerate(r) if v == '1']
+    """점 글꼴로 이름표. (x, y)는 화면의 자리, 글자는 k배. 긴 이름이 화면 밖으로 잘리면 안으로 민다"""
+    d = ImageDraw.Draw(im); g = [_L[c] if c in _L else {'w': 6, 'x': 0, 'y': 0, 'r': []} for c in text]; w = sum(c['w'] for c in g) * k; x = max(w / 2 + k, min(im.width / z - w / 2 - k, x)); px = [(x - w / 2 + (sum(t['w'] for t in g[:i]) + c['x'] + a) * k, y + (c['y'] + b) * k) for i, c in enumerate(g) for b, r in enumerate(c['r']) for a, v in enumerate(r) if v == '1']
     for grow, col in ((1, (5, 6, 13)), (0, (246, 230, 184))):
         for a, b in px: d.rectangle(((a - grow) * z, (b - grow) * z, (a + k + grow) * z - 1, (b + k + grow) * z - 1), fill=col)
 
 
 def main():
-    P = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); P.add_argument('dir'); P.add_argument('pics', nargs='+'); P.add_argument('--blind', action='store_true'); P.add_argument('--judge', action='store_true'); P.add_argument('--flat', action='store_true'); P.add_argument('--no-concept', action='store_true'); P.add_argument('--set', action='store_true'); P.add_argument('--out', default='show'); a = P.parse_args()
+    P = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); P.add_argument('dir'); P.add_argument('pics', nargs='+'); P.add_argument('--blind', action='store_true'); P.add_argument('--judge', action='store_true'); P.add_argument('--flat', action='store_true'); P.add_argument('--no-concept', action='store_true'); P.add_argument('--set', action='store_true'); P.add_argument('--out', default='show'); P.add_argument('--on'); a = P.parse_args()
     if a.set: out = os.path.join(a.dir, a.out); os.makedirs(out, exist_ok=True); return together(Game(a.dir), [(k, found(a.dir, p)) for k, p in (q.split('=', 1) for q in a.pics)], out)
     S = Asset(a.dir); G = S.game; out = os.path.join(S.dir, a.out); os.makedirs(out, exist_ok=True); T = [p.split('=', 1) for p in a.pics]; path = lambda p: found(S.dir, p)
     if a.blind:
         f = os.path.join(out, 'key.json'); K = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}; had = {p: k for k, p in K.items()}; new = [p for _, p in T if p not in had]; random.SystemRandom().shuffle(new); left = [c for c in '가나다라마바사아' if c not in K]
         for c, p in zip(left, new): K[c] = p; had[p] = c
         T = sorted([had[p], p] for _, p in T); json.dump(K, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    L = [(k, Image.open(path(p)).convert('RGBA')) for k, p in T]; N = names([k for k, _ in L]); Z, W, H, tk = G.zoom, G.W, G.H, G.k; con = not a.no_concept; free = S.get('track') == '탐색'; row, at, name = G.y, G.at, G.name_y; mid, w = G.mid, G.w; q = lambda f: round(w * f); spots = S.get('spots') if S.prop else None; under = lambda p: (p[0], min(p[1] + 6, H - 19 * tk))   # q: 그림이 설 자리 너비의 몇 할, under: 놓인 것 바로 아래 이름표 자리
+    L = [(k, Image.open(path(p)).convert('RGBA')) for k, p in T]; N = names([k for k, _ in L])
+    if S.back: import lay; a.on and lay.move(S, a.on); return lay.show(S, T, L, N, out, a.judge, not a.no_concept)
+    Z, W, H, tk = G.zoom, G.W, G.H, G.k; con = not a.no_concept; free = S.get('track') == '탐색'; row, at, name = G.y, G.at, G.name_y; mid, w = G.mid, G.w; q = lambda f: round(w * f); spots = S.get('spots') if S.prop else None; under = lambda p: (p[0], min(p[1] + 6, H - 19 * tk))   # q: 그림이 설 자리 너비의 몇 할, under: 놓인 것 바로 아래 이름표 자리
     foot = lambda im: S.foot if im.size == (S.W, S.H) else ((im.getbbox()[0] + im.getbbox()[2]) // 2, im.getbbox()[3] - 1); wide = max(im.getbbox()[2] - im.getbbox()[0] for _, im in L); per = max(1, min(3, w // max(q(.294), wide + 4))); step = min(max(q(.304), wide + 10), w // per)
     if a.judge:
         J = [(p, im) for (_, p), (_, im) in zip(T, L)] + ([('시안', None)] if con and not free else []); random.SystemRandom().shuffle(J); d = tempfile.mkdtemp(); hw = min(q(.284), wide // 2 + 30); top = max([S.foot[1] if im is None else foot(im)[1] - im.getbbox()[1] for _, im in J]) + 24

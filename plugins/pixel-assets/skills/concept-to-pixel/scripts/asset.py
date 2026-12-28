@@ -41,6 +41,7 @@ MEASURE = {'비율': ('비율', '등신'), '윤곽': ('비율', '등신', '윤�
 
 def measured(names): return [k for k, w in MEASURE.items() if any(q in n for n in names for q in w)]
 def blank(v): return '[' in str(v)
+def argv(): return [' ' + v if v[:1] == '-' and v[1:2].isdigit() and ',' in v else v for v in sys.argv[1:]]   # "-120,0" 같은 자리가 옵션으로 읽히지 않게
 
 
 class Game:
@@ -61,8 +62,8 @@ class Game:
     def themed(s): return any(v and not blank(v) for v in s.get('theme', {}).values())
     def get(s, k, d=None): return s.j.get(k, d)
     def of(s, k, kind=None):
-        """지킬 것(keep)과 바꿔도 되는 것(free). 소품은 카드의 props에서, 거기 없으면 start.json의 처음 목록에서 온다"""
-        return (s.get('props', {}).get(k) or start()['props'][k]) if kind == '소품' else s.get(k) or start()[k]
+        """지킬 것(keep)과 바꿔도 되는 것(free). 소품은 카드의 props에서, 배경은 backs에서, 거기 없으면 start.json의 처음 목록에서 온다"""
+        q = {'소품': 'props', '배경': 'backs'}.get(kind); return (s.get(q, {}).get(k) or start()[q][k]) if q else s.get(k) or start()[k]
     def save(s):
         with open(s.path, 'w', encoding='utf-8') as f: f.write(dump(s.j))
 
@@ -74,14 +75,22 @@ class Game:
         return im, sole(im)
 
     def refs(s):
-        """기준 그림: (이름, 그림, 발밑, 카드에 적힌 것)"""
-        return [(k, Image.open(os.path.join(s.dir, v['file'])).convert('RGBA'), v['foot'], v) for k, v in s.get('refs', {}).items()]
+        """기준 그림: (이름, 그림, 발밑, 카드에 적힌 것). 이어 붙이는 배경은 세울 수 없으니 뺀다"""
+        return [(k, Image.open(os.path.join(s.dir, v['file'])).convert('RGBA'), v['foot'], v) for k, v in s.get('refs', {}).items() if v.get('kind') != '배경']
 
     def scene(s, n):
         """(화면, 그림에 곱하는 빛, 그림 앞에 더해지는 것). 빛 판이 없으면 빛을 입히지 않는다"""
         if n not in s._s:
             q = s.stage[n]; op = lambda f: np.asarray(Image.open(os.path.join(s.dir, f)).convert('RGB'), float); e = op(q['image']); h = e.shape[0]; l = op(q['light']) if q.get('light') else None; s._s[n] = (e, np.ones_like(e), np.zeros_like(e)) if l is None else (e, l[:h] / 255, l[h:])
         return s._s[n]
+
+    def back(s, n=None):
+        """배경이 깔리는 자리: (깔기 전의 화면, 곱하는 빛, 더해지는 것, 깔리는 곳). 카드에 그 자리가 없으면 화면 온 데. 지금 그림을 뺀 화면(bare)이 있으면 그 위에 깐다"""
+        n = n if n in s.stage else 'row'; q = s.stage[n]; E, M, A = s.scene(n); K = np.ones(E.shape[:2], bool)
+        if q.get('area'): t = Image.new('L', K.shape[::-1]); ImageDraw.Draw(t).polygon([tuple(p) for p in q['area']], fill=255); K = np.asarray(t) > 0
+        elif q.get('back') and q.get('light'): K = M.max(-1) > .03
+        if q.get('bare'): E = np.asarray(Image.open(os.path.join(s.dir, q['bare'])).convert('RGB'), float)
+        return E, M, A, K
 
     def tint(s):
         """그림이 서는 자리에서 게임이 색을 몇 배로 바꾸는가"""
@@ -117,6 +126,12 @@ class Asset:
     def get(s, k, d=None): return s.j.get(k, d)
     @property
     def prop(s): return s.get('kind') == '소품'
+    @property
+    def back(s): return s.get('kind') == '배경'
+    @property
+    def wrap(s): return s.get('wrap') or ''
+    @property
+    def at(s): return s.get('at', [0, 0])
     @property
     def keep(s): return s.get('keep') or list(s.game.of('keep', s.get('kind')))   # 이 그림에서 지킬 것의 이름. 위에서부터 중요하다
     def save(s):
@@ -172,12 +187,14 @@ def grid(im, box, z, step=10, fine=False, label=True):
     if fine:
         for x in range(x0, x1 + 1): d.line(((x - x0) * z, 0, (x - x0) * z, im.height), fill=(255, 255, 255, 46))
         for y in range(y0, y1 + 1): d.line((0, (y - y0) * z, im.width, (y - y0) * z), fill=(255, 255, 255, 46))
-    for x in range(-(-x0 // step) * step, x1 + 1, step):
+    u = -(-x0 // step) * step; e = int(-(-(len(str(x1)) * fs * .62 + 6) // (step * z)))   # u: 맨 왼쪽 숫자. e: 숫자끼리 겹치지 않게 몇 줄마다 적는가
+    for x in range(u, x1 + 1, step):
         d.line(((x - x0) * z, 0, (x - x0) * z, im.height), fill=(140, 220, 255, 120))
-        if label: d.text(((x - x0) * z + 3, 1), str(x), fill=(255, 240, 120, 255), font=ft, stroke_width=2, stroke_fill=(0, 0, 0, 255))
+        if label and (x - u) // step % e == 0: d.text(((x - x0) * z + 3, 1), str(x), fill=(255, 240, 120, 255), font=ft, stroke_width=2, stroke_fill=(0, 0, 0, 255))
     for y in range(-(-y0 // step) * step, y1 + 1, step):
         d.line((0, (y - y0) * z, im.width, (y - y0) * z), fill=(140, 220, 255, 120))
-        if label: d.text((2, (y - y0) * z + 1), str(y), fill=(255, 240, 120, 255), font=ft, stroke_width=2, stroke_fill=(0, 0, 0, 255))
+        hit = y != u and (y - y0) * z < fs * .8 and (u - x0) * z < len(str(y)) * fs * .6   # 모서리에서 가로 숫자와 겹친다. 한 줄 내리고, 한 칸마다 줄이 있으면 딴 줄의 숫자로 읽히니 적지 않는다
+        if label and not (hit and fine): d.text((2, (y - y0) * z + 1 + (fs + 4) * hit), str(y), fill=(255, 240, 120, 255), font=ft, stroke_width=2, stroke_fill=(0, 0, 0, 255))
     return im
 
 

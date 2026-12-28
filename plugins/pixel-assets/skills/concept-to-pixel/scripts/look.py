@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """그린 그림을 시안과 견줘 재고, 눈으로 볼 그림을 만든다. 볼 그림은 모두 <작가 폴더>/look/에 나온다.
 
-python look.py <작가 폴더> [--step 3]           재기. 볼 그림도 함께 낸다. --step을 주면 그 번의 그림을 step_3.png로 남긴다
+python look.py <작가 폴더> [--step 3]           재기. 볼 그림도 함께 낸다. --step을 주면 그 번의 그림을 step_3.png로 남긴다(배경은 1배라 try에 넣어 지금 것과 견줄 수 있다)
     디벨롭: compare.png(왼쪽 시안, 오른쪽 내 그림), <확대 이름>.png, over.png(윤곽 겹침), far.png(시안과 다른 곳일수록 밝다), real.png(진짜 게임 화면에 게임 빛으로 시안과 나란히), ref.png(이 게임의 기준 그림 곁에)
     소품이면 placed.png도 낸다(맵에 띄엄띄엄 놓고 하나 앞에 주인공을 세운 것. 아래는 실눈으로 본 듯 흐린 것. 얼마나 튀는지 본다)
     탐색:   view.png(왼쪽 크게, 오른쪽 위부터 게임 빛, 까만 그림자, 흐린 명암), real.png(게임 화면). 키, 색 수, 반투명만 잰다
+    배경:   laid.png(진짜 게임 화면에 깔고 주인공과 적을 세운 것. 아래는 실눈으로 본 듯 흐린 것), laid_2.png(먼 풍경의 겹만 흘러간 것), repeat.png(되풀이해 깐 것과 흐린 것. 화면보다 넓은 띠는 반을 밀어 이음새를 가운데에),
+            compare.png(시안 조각과 내 그림을 같은 크기로. 내 그림은 더 넓게 보인다. 넓은 띠는 위아래로), light.png(높낮이를 적었으면. 등불을 왼쪽, 위, 오른쪽에 켠 것. 윗줄은 노멀맵 없이, 아랫줄은 노멀맵으로)
+    배경이 두 곳에 깔리면 --on "뒷마당"으로 카드의 다른 자리에도 깔아 본다
 python look.py <작가 폴더> pair x0 y0 x1 y1     한 자리를 크게 견준다 → pair.png
 python look.py <작가 폴더> big x0 y0 x1 y1      내 그림만 게임 바닥 위에, 게임 빛을 입혀, 자 없이 → big.png
 python look.py <작가 폴더> gray                 색을 뺀 명암과 실눈으로 본 듯 흐린 그림, 시안과 나란히 → gray.png
-python look.py <작가 폴더> black                까만 그림자로만, 시안과 나란히 → black.png (지킬 것에 실루엣이 있으면 잴 때마다 나온다)
+python look.py <작가 폴더> black                까만 그림자로만, 시안과 나란히 → black.png (지킬 것에 실루엣이 있으면 잴 때마다 나온다. 배경은 부를 때만, 내 그림만)
 python look.py <작가 폴더> lone                 외톨이 점의 자리(강한 부위는 뺀다) → lone.png
-python look.py <작가 폴더> text x0 y0 x1 y1     한 자리를 글자 격자로 적는다. 글자표에는 그린 코드의 색 이름이 붙으니, 고쳐서 px.py의 grid로 그대로 다시 찍는다
-python look.py <작가 폴더> try 가=a.png 나=b.png [--box x0 y0 x1 y1] [--name 눈]   여러 안을 나란히 → 눈.png(크게), 눈_game.png(게임 빛에서 몸 전체)
-python look.py <작가 폴더> diff 옛그림.png [--box x0 y0 x1 y1]          다듬은 뒤 달라진 점을 센다. 상자 밖은 0이어야 한다 → diff.png
+python look.py <작가 폴더> text x0 y0 x1 y1     한 자리를 글자 격자로 적는다. 같은 색은 어느 자리에서나 같은 글자다. 글자표에는 그린 코드의 색 이름이 붙으니, 고쳐서 px.py의 grid로 그대로 다시 찍는다
+python look.py <작가 폴더> try 가=a.png 나=b.png [--box x0 y0 x1 y1] [--name 눈]   여러 안을 나란히 → 눈.png(크게), 눈_game.png(게임 빛에서 몸 전체. 배경은 저마다 진짜 화면에 깐 것)
+python look.py <작가 폴더> diff 옛그림.png [--box x0 y0 x1 y1]          다듬은 뒤 달라진 점을 센다. 상자 밖은 0이어야 한다. 고친 데가 여럿이면 --box를 여러 번 준다. 배경은 겹마다, 그리고 노멀맵도(비탈이 번지니 상자를 세 점 넓혀서) → diff.png
 
 그림은 <작가 폴더>/out/pic.png를 본다. 다른 파일은 --pic으로 준다. 탐색에서는 강한 부위의 상자를 --strong x0 y0 x1 y1로 주면 외톨이 점을 셀 때 뺀다. 숫자는 틀어짐을 막는 울타리일 뿐이고, 좋고 나쁨은 그림을 열어 눈으로 정한다.
 """
@@ -206,7 +209,10 @@ class View:
         from PIL import ImageFilter; from stage import placed
         p = s.S.get('spots'); ys = [y for _, y in p or []] + [s.G.y]; z = max(2, round(s.G.zoom * .75)); g = up(placed(s.G, s.im, s.foot, spots=p), z); y = max(0, min(ys) - max(s.foot[1], s.G.hero) - round(s.G.H * .12)) * z; g = g.crop((0, y, g.width, min(g.height, (max(ys) + round(s.G.H * .13)) * z))); o = Image.new('RGB', (g.width, g.height * 2 + 8), (255, 255, 255)); o.paste(g, (0, 0)); o.paste(g.filter(ImageFilter.GaussianBlur(z * 3)), (0, g.height + 8)); s.save(o, 'placed')
 
-    def big(s, b): z = max(2, min(24, 1500 // (b[2] - b[0]), 1200 // (b[3] - b[1]))); s.save(lit(s.G, s.im, s.foot, b, z), 'big')
+    def big(s, b):
+        z = max(2, min(24, 1500 // (b[2] - b[0]), 1200 // (b[3] - b[1])))
+        if s.S.back: import lay; s.save(lay.sample(s.S, s.im.crop(b), b[2] - b[0], b[3] - b[1], z), 'big'); return
+        s.save(lit(s.G, s.im, s.foot, b, z), 'big')
 
     def gray(s):
         S = s.S; b = (0, 0, S.W, S.H); z = max(2, 800 // S.W); from PIL import ImageFilter; r = up(s.on(), z); ims = [r] if s.free else [S.place(b, z), r]
@@ -214,12 +220,12 @@ class View:
 
     def black(s):
         """까만 그림자로만. 디벨롭은 왼쪽 시안, 오른쪽 내 그림"""
-        z = max(2, 760 // s.im.width); r = up(shade(s.M), z); s.save(r if s.free else side(up(shade(s.S.small()[1] > .5), z), r), 'black')
+        z = max(2, 760 // s.im.width); r = up(shade(s.M), z); s.save(r if s.free or s.S.back else side(up(shade(s.S.small()[1] > .5), z), r), 'black')
 
     def lone(s):
         f4, f8 = lone(s.a, s.M); st = s.st; w8 = f8 & ~st; G = {}
         for y, x in np.argwhere(w8): G.setdefault(near(s.S, x, y) if s.S.parts else '점', []).append((int(x), int(y)))
-        for k, v in sorted(G.items(), key=lambda t: -len(t[1])): print(f'{k} {len(v)}:', *v)
+        for k, v in sorted(G.items(), key=lambda t: -len(t[1])): print(f'{k} {len(v)}:', *([] if s.S.back else v))   # 배경은 두 색을 섞는 점무늬까지 세므로 수만 적는다
         if not G: print('여덟 이웃과 모두 다른 점이 없다')
         o = (np.asarray(s.on()) * .55).astype(np.uint8); o[f4 & ~st] = (255, 200, 0); o[w8] = (255, 0, 60); s.save(up(Image.fromarray(o), max(3, 1200 // s.im.width)), 'lone')
 
@@ -228,38 +234,52 @@ class View:
         for r in c:
             for p in r:
                 if p[3]: u.setdefault(tuple(int(v) for v in p[:3]), 0); u[tuple(int(v) for v in p[:3])] += 1
-        L = [k for k in sorted(u, key=lum)]; T = (string.ascii_lowercase + string.ascii_uppercase + string.digits)[:len(L)]
+        T = string.ascii_lowercase + string.ascii_uppercase + string.digits; L = sorted({tuple(c_) for c_ in s.a[s.a[..., 3] > 0][:, :3].tolist()}, key=lambda c_: (lum(c_), c_)); L = L if len(L) <= len(T) else sorted(u, key=lum)   # 온 그림의 색에 글자를 매긴다
         if len(L) > len(T): sys.exit(f'색이 {len(L)}가지다. 상자를 줄인다')
         N = dict(zip(L, T)); f = os.path.splitext(s.pic)[0] + '.pal.json'; pal = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}; h = {c_: '#%02x%02x%02x' % c_ for c_ in N}
-        print('글자표 (어두운 색부터):', '{' + ', '.join(f"'{t}': '{pal.get(h[c_], h[c_])}'" for c_, t in N.items()) + '}'); print('     ' + ''.join(str(x // 10 % 10) if x % 10 == 0 else ' ' for x in range(x0, x1))); print('     ' + ''.join(str(x % 10) for x in range(x0, x1)))
+        print('글자표 (어두운 색부터):', '{' + ', '.join(f"'{t}': '{pal.get(h[c_], h[c_])}'" for c_, t in N.items() if c_ in u) + '}'); print('     ' + ''.join(str(x // 10 % 10) if x % 10 == 0 else ' ' for x in range(x0, x1))); print('     ' + ''.join(str(x % 10) for x in range(x0, x1)))
         for j, r in enumerate(c): print(f'{y0 + j:4d} ' + ''.join(N[tuple(int(v) for v in p[:3])] if p[3] else '.' for p in r))
 
+    def near(s, b):
+        """되풀이되는 바닥과 벽은 시안 조각이 한 장보다 작다. 조각 밖의 자리를 짚으면 조각 안의 가장 가까운 데를 곁에 놓는다"""
+        if not s.S.get('wrap'): return b
+        import lay
+        e = lay.crop(s.S, 9999, 9999); x, y = (max(e[i], min(b[i], e[i + 2] - (b[i + 2] - b[i]))) for i in (0, 1)); return [x, y, x + b[2] - b[0], y + b[3] - b[1]]
+
     def tries(s, items, b, name):
-        c = bbox(s.M); c = [c[0] - 6, c[1] - 6, c[2] + 6, c[3] + 6]; b = b or [max(0, c[0]), max(0, c[1]), min(s.S.W, c[2]), min(s.S.H, c[3])]; L = [(k, Image.open(p).convert('RGBA')) for k, p in items]; n = len(items) + (not s.free); z = max(2, min(20, (1640 - 8 * n) // n // (b[2] - b[0]), 900 // (b[3] - b[1]))); from stage import names, tag; o = [] if s.free else [('시안', s.S.place(b, z))]
+        box = b; c = bbox(s.M); c = [c[0] - 6, c[1] - 6, c[2] + 6, c[3] + 6]; b = b or [max(0, c[0]), max(0, c[1]), min(s.S.W, c[2]), min(s.S.H, c[3])]; L = [(k, Image.open(p).convert('RGBA')) for k, p in items]; n = len(items) + (not s.free); tall = s.S.back and b[2] - b[0] > 2 * (b[3] - b[1]); z = max(1, min(8, 1500 // (b[2] - b[0]), 1600 // n // (b[3] - b[1]))) if tall else max(2, min(20, (1640 - 8 * n) // n // (b[2] - b[0]), 900 // (b[3] - b[1]))); from stage import names, tag; o = [] if s.free else [('시안', s.S.place(s.near(b), z))]
         for k, i in L: t = Image.new('RGBA', i.size, s.S.bg + (255,)); t.alpha_composite(i); o.append((k, up(t.convert('RGB').crop(b), z)))
         N = names([k for k, _ in L])
         def cap(k, i): q = Image.new('RGB', (i.width, i.height + 38), (24, 22, 34)); q.paste(i, (0, 38)); tag(q, N.get(k, k), i.width / 2, 1, 1, 2); return q   # 이름은 그림 위에 따로. 그림을 가리지 않게
-        s.save(side(*[cap(k, i) for k, i in o]), name); q = max(2, min(5, (1640 - 8 * len(L)) // len(L) // (c[2] - c[0]))); s.save(side(*[lit(s.G, i, s.foot, c, q) for _, i in L]), name + '_game')
+        if s.S.back: import lay
+        s.save((lay.over if tall else side)(*[cap(k, i) for k, i in o]), name)   # 넓은 띠는 위아래로
+        if s.S.back: s.save(lay.tries(s.S, items, box), name + '_game'); return
+        q = max(2, min(5, (1640 - 8 * len(L)) // len(L) // (c[2] - c[0]))); s.save(side(*[lit(s.G, i, s.foot, c, q) for _, i in L]), name + '_game')
 
-    def diff(s, old, b):
-        p = np.asarray(Image.open(old).convert('RGBA')); q = (p != s.a).any(-1) & (s.M | (p[..., 3] > 0)); new = {tuple(c) for c in s.a[s.M][:, :3].tolist()} - {tuple(c) for c in p[p[..., 3] > 0][:, :3].tolist()}; i = np.zeros_like(q)
-        if b: i[b[1]:b[3], b[0]:b[2]] = 1
+    def diff(s, old, B):
+        p = np.asarray(Image.open(old).convert('RGBA')); q = (p != s.a).any(-1) & (s.M | (p[..., 3] > 0)); new = {tuple(c) for c in s.a[s.M][:, :3].tolist()} - {tuple(c) for c in p[p[..., 3] > 0][:, :3].tolist()}; i = np.zeros_like(q); j = i.copy(); B = B or []; b = [f(v) for f, v in zip((min, min, max, max), zip(*B))]
+        for x0, y0, x1, y1 in B: i[y0:y1, x0:x1] = 1; j[max(0, y0 - 3):y1 + 3, max(0, x0 - 3):x1 + 3] = 1
         print(f'달라진 점 {int(q.sum())}개' + (f', 상자 안 {int((q & i).sum())}개, 밖 {int((q & ~i).sum())}개' if b else '') + f', 새로 생긴 색 {len(new)}가지')
         if b and (q & ~i).any(): print('<- 고치기로 한 자리 밖이 달라졌다:', bbox(q & ~i))
+        for n in [*s.S.get('layers', []), 'pic_normal'] if s.S.back else ():   # 겹은 앞 겹에 가린 데까지, 노멀맵은 색과 따로 견준다
+            u, v = (os.path.join(os.path.dirname(t) or '.', n + '.png') for t in (old, s.pic))
+            if os.path.exists(u) and os.path.exists(v): t = (np.asarray(Image.open(u).convert('RGBA')) != np.asarray(Image.open(v).convert('RGBA'))).any(-1); print(f'  {"노멀맵" if n == "pic_normal" else n}: 달라진 점 {int(t.sum())}개' + (f', 상자 밖 {int((t & ~(j if n == "pic_normal" else i)).sum())}개' if b else ''))
         if q.any():
             c = b or [v + e for v, e in zip(bbox(q), (-6, -6, 6, 6))]; c = [max(0, c[0]), max(0, c[1]), min(s.S.W, c[2]), min(s.S.H, c[3])]; z = max(2, min(20, 800 // (c[2] - c[0]), 1100 // (c[3] - c[1]))); f = s.G.patch(*s.im.size).convert('RGBA'); g = f.copy(); g.alpha_composite(Image.fromarray(p)); s.save(side(up(g.convert('RGB').crop(c), z), up(s.on(f).crop(c), z)), 'diff')
 
 
 if __name__ == '__main__':
-    P = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); P.add_argument('dir'); P.add_argument('cmd', nargs='?', default='check'); P.add_argument('rest', nargs='*'); P.add_argument('--pic'); P.add_argument('--step'); P.add_argument('--box', type=int, nargs=4); P.add_argument('--name', default='try'); P.add_argument('--strong', type=int, nargs=4); a = P.parse_args(); v = View(a.dir, a.pic, a.strong); b = [int(t) for t in a.rest] if a.cmd in ('pair', 'big', 'text') else None
+    P = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); P.add_argument('dir'); P.add_argument('cmd', nargs='?', default='check'); P.add_argument('rest', nargs='*'); P.add_argument('--pic'); P.add_argument('--step'); P.add_argument('--on'); P.add_argument('--box', type=int, nargs=4, action='append'); P.add_argument('--name', default='try'); P.add_argument('--strong', type=int, nargs=4); a = P.parse_args(); v = View(a.dir, a.pic, a.strong); b = [int(t) for t in a.rest] if a.cmd in ('pair', 'big', 'text') else None
     if b is not None and len(b) != 4: sys.exit('자리 넷(x0 y0 x1 y1)을 준다')
-    if a.cmd == 'check': v.check(a.step)
+    if a.on: import lay; lay.move(v.S, a.on)
+    if a.cmd == 'check' and v.S.back: import lay; lay.check(v, a.step)
+    elif a.cmd == 'check': v.check(a.step)
     elif a.cmd == 'pair': v.pair(b, 'pair')
     elif a.cmd == 'big': v.big(b)
     elif a.cmd == 'gray': v.gray()
     elif a.cmd == 'black': v.black()
     elif a.cmd == 'lone': v.lone()
     elif a.cmd == 'text': v.text(b)
-    elif a.cmd == 'try': v.tries([t.split('=', 1) for t in a.rest], a.box, a.name)
+    elif a.cmd == 'try': v.tries([t.split('=', 1) for t in a.rest], a.box and a.box[0], a.name)
     elif a.cmd == 'diff': v.diff(a.rest[0], a.box)
     else: sys.exit(__doc__)

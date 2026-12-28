@@ -43,6 +43,22 @@ On each object only [손이 갈 자리] is detailed; everything else is large qu
 
 이 배치로 두 장을 뽑아 여덟 개를 얻은 적이 있다. 그때 "땅에 서 있다"고 적었더니 석탑과 정자 밑에 돌바닥 띠가 딸려 나왔고, 거의 정면에서 본 그림이라 내려다보는 게임에 세우니 스티커처럼 납작했다. 그래서 시점과 바닥 문장을 고쳐 적었다. 고친 글로는 아직 뽑아 보지 않았으니 첫 장을 보고 더 고친다.
 
+## 배경은 재료가 고르게 보이게
+
+장면을 통째로 주문하면 원근과 빛이 섞여, 바닥으로 옮길 자리가 손바닥만큼만 남는다. 배경만 따로 주문한다.
+
+```
+Create exactly ONE image: a flat MATERIAL STUDY of [무엇: the worn stone paving of an old courtyard] for a [느낌] game. The same surface fills the whole image edge to edge. Seen [바닥: from directly above / 벽: straight on], NO perspective, every [slab] at the same scale. [사람과 견준 크기: each slab is about as long as an adult is tall], [놓임새: large and small slabs mixed, joints not aligned].
+
+Light: even and overcast. No cast shadows, no spotlight, no wet glare, no vignette.
+
+Style: [위 주문 글의 Style 문단에서 light from 부분을 뺀 것]. Mostly quiet; only a few cracks and patches of [moss].
+
+No objects, no characters, no border, no emblem, no text, no letters.
+```
+
+먼 풍경은 `flat MATERIAL STUDY` 대신 `a wide side view of [산줄기], in [three] clearly separated layers from far to near, the farthest almost the colour of the sky`로 시작하고, 앞에 선 물건과 사람을 넣지 말라고 적는다. 이 두 글로는 아직 뽑아 보지 않았으니 첫 장을 보고 고친다.
+
 ## 도구
 
 ```
