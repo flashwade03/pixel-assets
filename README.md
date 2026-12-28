@@ -22,3 +22,7 @@
 2. `bash tests/smoke.sh`로 도구가 처음부터 끝까지 도는지 봅니다. 찍힌 그림도 한 번 열어 봅니다.
 3. `plugins/pixel-assets/.claude-plugin/plugin.json`의 `version`을 올립니다. 올리지 않으면 받아 간 쪽이 옛 판을 계속 쓸 수 있습니다. 판 번호는 여기 한 곳에만 적습니다.
 4. 커밋해서 올립니다. 커밋 글의 첫 줄에 판 번호와 달라진 것을 적으면 나중에 되돌릴 판을 찾기 쉽습니다.
+
+## 라이선스
+
+[MIT](LICENSE)입니다. 이름표 글자만 [SIL Open Font License 1.1](plugins/pixel-assets/skills/concept-to-pixel/assets/labels-LICENSE.txt)을 따릅니다.
