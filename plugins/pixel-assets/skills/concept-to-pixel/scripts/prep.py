@@ -6,6 +6,11 @@ python prep.py new <작업 폴더> <시안 그림> --height 120 [--name 이름] 
     brief/design.png(시안), brief/design_grid.png(열 점마다 줄을 그은 자), brief/TASK.md(채워 넣을 문서)를 낸다.
     문서의 아트 테마, 규칙, 지킬 것의 칸은 게임 카드(game-card/)에서 온다. 카드가 없으면 game.py new부터 한다.
     바닥에 닿은 자리에 칼끝이나 옷자락처럼 발이 아닌 것이 섞였으면, 찍혀 나온 이름을 --not-feet에 적고 --force로 다시 만든다. 발밑 가운데가 바로잡힌다.
+    소품(석등, 문, 나무처럼 서 있거나 매달린 물건)이면 --kind 소품. 바닥에서 떠 있거나 벽에 붙은 것이면 --hang 24처럼 맨 아래가 바닥에서 몇 점 위인지 준다.
+    주인공이 걷는 바닥이 아닌 데(물 위, 마당 밖, 단 위)에 놓일 것이면 --at "20,60 492,60"처럼 게임 화면에서 발밑이 놓일 자리를 준다. 놓아 보는 그림이 모두 거기 놓인다
+    여러 물건이 늘어선 그림이면 --box x0 y0 x1 y1로 하나만, 풍경 속의 물건이면 --poly "120,40 150,38 …"로 둘레를 따라 오린다. 둘 다 시안 그림의 점이다. 자리는 모두 rule로 읽는다
+python prep.py rule <작업 폴더> <그림> [--box x0 y0 x1 y1]
+    그림에 자를 대어 brief/rule.png로 낸다. --box를 주면 그 자리만 크게. 게임 화면(game-card/stage_row.png)에도 쓴다
 python prep.py zoom <작업 폴더> <이름> x0 y0 x1 y1
     그 자리를 크게 키워 점마다 칸을 그은 자. 머리와 얼굴처럼 한 점이 중요한 곳에 쓴다. look.py도 이 자리를 크게 견준다.
 python prep.py marks <작업 폴더> [--box x0 y0 x1 y1]
@@ -39,15 +44,16 @@ def label(m):
         L = n
 
 
-def cut(path, key='auto'):
-    """바탕을 걷어 투명하게. 단색 바탕(자홍, 초록, 흰색 …)이면 그 색을 재서 뺀다"""
+def cut(path, key='auto', box=None, poly=None):
+    """바탕을 걷어 투명하게. 단색 바탕(자홍, 초록, 흰색 …)이면 그 색을 재서 뺀다. box는 그 자리만, poly는 둘레 안쪽만 남긴다"""
     im = Image.open(path)
+    if poly: t = Image.new('L', im.size); ImageDraw.Draw(t).polygon(poly, fill=255); im = im.convert('RGBA'); im.putalpha(ImageChops.multiply(im.getchannel('A'), t)); return im.crop(t.getbbox()), '둘레를 따라 오렸다'
+    e = np.asarray(im.convert('RGB'), float); e = np.concatenate([e[:4].reshape(-1, 3), e[-4:].reshape(-1, 3), e[:, :4].reshape(-1, 3), e[:, -4:].reshape(-1, 3)]); im = im.crop(box) if box else im   # 바탕색은 온 그림의 가장자리에서 잰다
     if im.mode in ('RGBA', 'LA', 'P') and (key == 'none' or np.asarray(im.convert('RGBA'))[..., 3].min() < 8): return im.convert('RGBA'), '이미 투명'
     a = np.asarray(im.convert('RGB'), float)
     if key == 'none': return im.convert('RGBA'), '그대로'
-    e = np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)])
     k = np.median(e, 0) if key == 'auto' else np.array([int(key.strip('#')[i:i + 2], 16) for i in (0, 2, 4)], float)
-    if key == 'auto' and (np.abs(e - k).max(1) > 40).mean() > .25: sys.exit('바탕이 한 가지 색이 아니다. 몸만 남긴 투명 PNG를 만들어 --key none으로 넣는다')
+    if key == 'auto' and (np.abs(e - k).max(1) > 40).mean() > .25: sys.exit('바탕이 한 가지 색이 아니다. --poly로 둘레를 따라 오리거나(자리는 prep.py rule), 몸만 남긴 투명 PNG를 만들어 --key none으로 넣는다')
     sat = k.max() - k.min()
     if sat > 120:   # 진한 단색: 그 색으로 물든 정도를 재어 가장자리까지 깨끗하게 뺀다
         hi, lo = k > k.mean(), k <= k.mean(); m = np.clip((a[..., hi].min(-1) - a[..., lo].max(-1) - 26) / (sat - 105), 0, 1)
@@ -76,35 +82,50 @@ def contacts(m, frac=.1):
     return [r for r in o if r[1] - r[0] >= (ys.max() - ys.min()) * .025]
 
 
+BODY = ('보는 쪽', '몸 비율')   # 카드에서 소품의 문서로는 옮기지 않는 칸
+
+
 def fill(name, S, v):
     """문서의 빈 곳을 게임 카드로 채운다. {#이름}…{/이름}은 카드에 그것이 있을 때만 남긴다"""
-    G = S.game; t = open(os.path.join(ART, name), encoding='utf-8').read(); rel = lambda p: os.path.relpath(p, S.brief).replace(os.sep, '/'); li = lambda d: '\n'.join(f'- {k}: {x}' for k, x in d.items() if x and not blank(x)); R = G.get('refs', {}); P = G.get('palette', {})
-    face = any(q in k for k in S.keep for q in ('표정', '얼굴', '인상')); ask = {**start()['keep'], **G.keep}; tail = lambda k: f' 전체는 너비÷높이 {v["비율"]}이다.' if measured([k])[:1] == ['비율'] else ''
+    G = S.game; t = open(os.path.join(ART, name), encoding='utf-8').read(); rel = lambda p: os.path.relpath(p, S.brief).replace(os.sep, '/'); skip = BODY if S.prop else (); li = lambda d: '\n'.join(f'- {k}: {x}' for k, x in d.items() if x and not blank(x) and k not in skip); kind = S.get('kind'); R = G.get('refs', {}); P = G.get('palette', {})
+    face = any(q in k for k in S.keep for q in ('표정', '얼굴', '인상')); ask = {**start()['keep'], **start()['props']['keep'], **G.keep, **(G.of('keep', kind) if S.prop else {})}; tail = lambda k: f' 전체는 너비÷높이 {v["비율"]}이다.' if measured([k])[:1] == ['비율'] else ''
     if G.themed or R: theme = (li(G.get('theme', {})) or '글로는 아직 적지 않았다. 아래 기준 그림의 화풍을 따른다.') + ('\n\n색표(기준 그림에서 뽑은 색. 어두운 색부터). 시안의 색이 여기 있으면 이 색을 쓰고, 없으면 같은 방식으로 새로 만든다(그늘이 기우는 색, 단계 사이의 차이).\n\n' + '\n'.join(f'- {k}: {x}' for k, x in P.items()) if P else '')
     else: theme = '아직 정해지지 않았다. **방향으로 받은 화풍을 따른다.** 외곽선, 명암의 단계, 색조, 점과 결, 묘사의 양을 어떻게 정했는지 notes.md에 적는다. 고른 그림이 이 게임의 기준이 된다.'
-    v = {**v, '게임': f'〈{G.get("name")}〉에 들어갈 그림이다. ' if G.get('name') else '', '지킬 것': '\n'.join(f'{i}. **{k}.** [{ask.get(k, "시안에 보이는 그대로")}]{tail(k)}' for i, k in enumerate(S.keep, 1)), '바꿔도': G.get('free') or start()['free'], '테마': theme, '완성도': li({k: x for k, x in G.quality.items() if R or '기준 그림' not in x}), '규칙': li(G.get('rules', {})), '색': G.get('colors', 60), '게임 빛': tone(G.tint()),
-         '한 점씩': '[눈썹, 윗눈꺼풀, 눈, 코끝, 입의 자리를 점으로 적는다. 눈과 입의 양 끝이 가운데보다 높은가 낮은가, 비워 둘 면은 어디인가]' if face else '[한 점만 달라져도 뜻이 바뀌는 자리를 점으로 적는다: 눈, 무기의 날, 문양]',
+    v = {**v, '게임': f'〈{G.get("name")}〉에 들어갈 그림이다. ' if G.get('name') else '', '지킬 것': '\n'.join(f'{i}. **{k}.** [{ask.get(k, "시안에 보이는 그대로")}]{tail(k)}' for i, k in enumerate(S.keep, 1)), '바꿔도': G.of('free', kind), '바꾸는 것': '비율, 생김새, 재질, 상징물, 색까지 모두. 하는 일은 그대로 둔다.' if S.prop else '비율, 자세, 몸의 생김새, 걸친 것, 상징물, 색까지 모두.', '매달림': f'{S.get("hang", 0):g}', '테마': theme, '완성도': li({k: x for k, x in G.quality.items() if R or '기준 그림' not in x}), '규칙': li(G.get('rules', {})), '색': G.get('colors', 60), '게임 빛': tone(G.tint()),
+         '한 점씩': '[눈썹, 윗눈꺼풀, 눈, 코끝, 입의 자리를 점으로 적는다. 눈과 입의 양 끝이 가운데보다 높은가 낮은가, 비워 둘 면은 어디인가]' if face else '[한 점만 달라져도 다른 물건이 되는 자리를 점으로 적는다: 불창의 모서리, 손잡이, 지붕 끝, 문양]' if S.prop else '[한 점만 달라져도 뜻이 바뀌는 자리를 점으로 적는다: 눈, 무기의 날, 문양]',
          '기준': (f'- `{rel(os.path.join(G.dir, "theme.png"))}` 이 게임에서 사람이 확정한 그림({", ".join(R)})을 게임 화면에 세운 것과 색표. 한 장씩은 ' + ', '.join(f'`{rel(os.path.join(G.dir, x["file"]))}`' for x in R.values()) + '. **화풍을 맞추려고 본다.** 외곽선, 명암의 단계, 색조, 결, 묘사의 양이 이 그림들과 같은 게임으로 보여야 한다. 생김새와 자세는 가져오지 않는다.\n') if R else ''}
-    for k, on in {'강약': any('강약' in q for q in G.quality)}.items(): t = re.sub(r'\{#%s\}\n(.*?)\{/%s\}\n' % (k, k), lambda m: '\n' + m[1].strip('\n') + '\n' if on else '', t, flags=re.S)
+    for k, on in {'강약': any('강약' in q for q in G.quality), '소품': S.prop, '매달림': 'hang' in S.j}.items(): t = re.sub(r'\{#%s\}\n(.*?)\{/%s\}\n' % (k, k), lambda m: '\n' + m[1].strip('\n') + '\n' if on else '', t, flags=re.S)
     for k, x in v.items(): t = t.replace('{' + k + '}', str(x))
     return t
+
+
+def points(t, k, what, least=1):
+    """명령 줄의 "x,y x,y …"를 자리들로"""
+    try: L = [tuple(float(v) for v in p.split(',')) for p in (t or '').split()]
+    except ValueError: L = [()]
+    if t and (len(L) < least or {len(p) for p in L} != {2}): sys.exit(f'{k} "x,y x,y …"처럼 {what} 적는다. 자리는 prep.py rule로 읽는다')
+    return L or None
 
 
 def new(a):
     os.makedirs(os.path.join(a.dir, 'brief'), exist_ok=True); p = os.path.join(a.dir, 'asset.json'); card = Game(a.dir)
     if os.path.exists(p) and not a.force: sys.exit(f'{p}이 이미 있다. 자리까지 새로 정하려면 --force')
-    d, how = cut(a.concept, a.key); d.save(os.path.join(a.dir, 'brief', 'design_cut.png')); src = os.path.join(a.dir, 'brief', 'concept' + os.path.splitext(a.concept)[1])
-    if os.path.abspath(a.concept) != os.path.abspath(src): shutil.copyfile(a.concept, src)
+    poly, spots = points(a.poly, '--poly는', '둘레를 따라 스무 점쯤', 3), [[round(v) for v in p] for p in points(a.at, '--at은', '게임 화면에서 놓일 자리를 하나에서 셋') or []]
+    if any(not (0 <= x < card.W and 0 < y < card.H) for x, y in spots): sys.exit(f'--at의 자리가 게임 화면({card.W}x{card.H}) 밖이다: {a.at}')
+    d, how = cut(a.concept, a.key, a.box, poly); d.save(os.path.join(a.dir, 'brief', 'design_cut.png')); src = os.path.join(a.dir, 'brief', 'concept' + ('.png' if a.box or poly else os.path.splitext(a.concept)[1])); hang = a.hang is not None
+    if poly: x, y = zip(*poly); Image.open(a.concept).convert('RGB').crop((int(min(x)), int(min(y)), int(max(x)) + 1, int(max(y)) + 1)).save(src)
+    elif a.box: Image.open(a.concept).convert('RGB').crop(a.box).save(src)
+    elif os.path.abspath(a.concept) != os.path.abspath(src): shutil.copyfile(a.concept, src)
     m = np.asarray(d)[..., 3] > 127; ys, xs = np.where(m); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1; sc = round(a.height / (y1 - y0), 5)
-    C = contacts(m); T = os.path.join(a.dir, 'brief', 'TASK.md'); free = a.track == '탐색'; G = 10; ex = []; drop = [t.strip() for t in (a.not_feet or '').split(',') if t.strip()]
+    C = [] if hang else contacts(m); T = os.path.join(a.dir, 'brief', 'TASK.md'); free = a.track == '탐색'; G = 10; ex = []; drop = [t.strip() for t in (a.not_feet or '').split(',') if t.strip()]
     def lay():
         """발밑 가운데를 정하고 캔버스를 잡는다"""
         fx = (C[0][0] + C[-1][1] + 1) / 2 if C else (x0 + x1) / 2; fy = float(np.mean([c[2] for c in C])) if C else y1
         half = int(np.ceil(max(fx - x0, x1 - fx, (y1 - y0) * .7 if free else 0) * sc / 8 + G / 8)) * 8; top = int(np.ceil((fy - y0) * sc + (a.height * .3 if free else 0))) + G; bot = int(np.ceil((y1 - fy) * sc)) + G; H = int(np.ceil((top + bot) / 8)) * 8
-        j = {'name': a.name or os.path.basename(os.path.abspath(a.dir)), 'track': a.track, 'concept': 'brief/' + os.path.basename(src), 'height': a.height, 'canvas': [half * 2, H], 'foot': [half, H - bot], 'scale': sc, 'offset': [round(half - fx * sc, 2), round(H - bot - fy * sc, 2)],
-             **({} if free else {'keep': a.keep.replace(', ', ',').split(',') if a.keep else list(card.keep)}), 'strong': [], 'ratio': {}, 'ground': {}, 'zooms': {}, 'parts': {}}
+        j = {'name': a.name or os.path.basename(os.path.abspath(a.dir)), 'track': a.track, **({'kind': a.kind} if a.kind else {}), 'concept': 'brief/' + os.path.basename(src), 'height': a.height, 'canvas': [half * 2, H], 'foot': [half, H - bot + round(a.hang or 0)], **({'hang': a.hang} if hang else {}), **({'spots': spots} if spots else {}), 'scale': sc, 'offset': [round(half - fx * sc, 2), round(H - bot - fy * sc, 2)],
+             **({} if free else {'keep': a.keep.replace(', ', ',').split(',') if a.keep else list(card.of('keep', a.kind))}), 'strong': [], 'ratio': {}, 'ground': {}, 'zooms': {}, 'parts': {}}
         open(p, 'w', encoding='utf-8').write(dump(j)); S = Asset(a.dir); q = S.small()[1] > .5; n = 0
-        for c in contacts(q):
+        for c in [] if hang else contacts(q):
             u = [(v - S.ox) / sc for v in (c[0], c[1] + 1)]
             if any(u[0] < e[1] and u[1] > e[0] for e in ex): continue
             n += 1; S.j['ground'][f'바닥 {n}'] = [int(c[0]), int(c[1]) + 1, int(c[2]) + 1]
@@ -116,10 +137,16 @@ def new(a):
     ys, xs = np.where(q); w, h = xs.max() + 1 - xs.min(), ys.max() + 1 - ys.min()
     if not os.path.exists(T) or a.force:
         open(T, 'w', encoding='utf-8').write(fill('TASK_explore.md' if free else 'TASK.md', S, {'이름': S.j['name'], 'W': S.W, 'H': S.H, 'fx': S.foot[0], 'fy': S.foot[1], '키': f'{a.height:g}', '비율': f'{w / h:.2f}'}))
-    E = [k for q in ('rules', 'theme') for k, v in card.get(q, {}).items() if blank(v)]
+    E = [k for q in ('rules', 'theme') for k, v in card.get(q, {}).items() if blank(v) and not (S.prop and k in BODY)]
     if E: print('게임 카드에 비어 있는 것(문서에서 빠졌다. 채우고 --force로 다시 만들거나 문서에 적는다):', ', '.join(E))
     print(f'{how}. 캔버스 {S.W}x{S.H}, 발밑 가운데 {tuple(S.foot)}, 시안 1점 = 게임 {sc}점'); print(f'몸이 차지한 자리 x {xs.min()}~{xs.max() + 1}, y {ys.min()}~{ys.max() + 1}. 너비÷높이 {w / h:.2f}')
-    print('바닥에 닿은 자리(왼쪽, 오른쪽, 바닥 y). 발이 아닌 것이 섞였으면 --not-feet로 빼고 다시 만든다:', S.j['ground']); print('brief/design.png를 눈으로 보고 brief/TASK.md의 빈 곳을 채운다' if a.track == '탐색' else f'brief/design.png와 brief/design_grid.png({z}배)를 눈으로 보고 부위의 자리를 읽어 asset.json의 parts에 적는다. 그다음 prep.py marks')
+    print(f'바닥에서 {a.hang:g}점 위에 매달린다. 발밑 자리는 그 아래 바닥이라 캔버스 밖일 수 있다' if hang else f'바닥에 닿은 자리(왼쪽, 오른쪽, 바닥 y). 발이 아닌 것이 섞였으면 --not-feet로 빼고 다시 만든다: {S.j["ground"]}'); print('brief/design.png를 눈으로 보고 brief/TASK.md의 빈 곳을 채운다' if a.track == '탐색' else f'brief/design.png와 brief/design_grid.png({z}배)를 눈으로 보고 부위의 자리를 읽어 asset.json의 parts에 적는다. 그다음 prep.py marks')
+
+
+def rule(a):
+    """그림에 자를 대어, 오려 낼 자리나 놓일 자리를 그 그림의 점으로 읽게 한다"""
+    im = Image.open(a.pic).convert('RGB'); b = tuple(a.box) if a.box else (0, 0, *im.size); z = max(1, min(10, 1500 // (b[2] - b[0]), 1100 // (b[3] - b[1]))); s = next(k for k in (5, 10, 20, 50, 100) if k * z >= 45 or k == 100)
+    os.makedirs(os.path.join(a.dir, 'brief'), exist_ok=True); f = os.path.join(a.dir, 'brief', 'rule.png'); grid(up(im.crop(b), z), b, z, s).save(f); print(f, f'{z}배, 줄 하나가 그림의 {s}점')
 
 
 def zoom(a):
@@ -161,7 +188,7 @@ def marks(a):
 
 
 def room(a):
-    S = Asset(a.dir); line = S.game.get('palette', {}).get('외곽선', ''); line = line if line.startswith('#') else '#120c17'
+    S = Asset(a.dir); order = '먼 면, 몸통, 윗면, 앞에 붙은 것, 상징물, 외곽선' if S.prop else '먼 팔다리, 몸통, 가까운 다리, 머리, 가까운 팔, 얼굴, 상징물'; line = S.game.get('palette', {}).get('외곽선', ''); line = line if line.startswith('#') else '#120c17'
     for n in a.names:
         d = os.path.join(S.dir, n, 'src'); os.makedirs(d, exist_ok=True); shutil.copyfile(os.path.join(HERE, 'px.py'), os.path.join(d, 'px.py')); f = os.path.join(d, 'draw.py')
         if not os.path.exists(f): open(f, 'w', encoding='utf-8').write(f"""\"\"\"{S.get('name')} ({n})\"\"\"
@@ -169,7 +196,7 @@ import sys; sys.dont_write_bytecode = True
 from px import *          # 곁에 둔 사본. 플러그인이 어디에 있든 이 폴더만으로 다시 그려진다
 
 B = Board({{'k': '{line}'}})
-# 뒤에서 앞으로: 먼 팔다리, 몸통, 가까운 다리, 머리, 가까운 팔, 얼굴, 상징물
+# 뒤에서 앞으로: {order}
 
 B.save()
 """)
@@ -178,7 +205,8 @@ B.save()
 
 if __name__ == '__main__':
     P = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = P.add_subparsers(dest='cmd', required=True)
-    q = s.add_parser('new'); q.add_argument('dir'); q.add_argument('concept'); q.add_argument('--height', type=float, required=True); q.add_argument('--name'); q.add_argument('--track', choices=['디벨롭', '탐색'], default='디벨롭'); q.add_argument('--key', default='auto'); q.add_argument('--not-feet'); q.add_argument('--keep', help='이 그림에서만 다르게 지킬 것. 중요한 것부터 쉼표로: "실루엣,무기,색의 무게"'); q.add_argument('--force', action='store_true')
+    q = s.add_parser('new'); q.add_argument('dir'); q.add_argument('concept'); q.add_argument('--height', type=float, required=True); q.add_argument('--name'); q.add_argument('--track', choices=['디벨롭', '탐색'], default='디벨롭'); q.add_argument('--key', default='auto'); q.add_argument('--not-feet'); q.add_argument('--kind', choices=['소품']); q.add_argument('--hang', type=float); q.add_argument('--at'); q.add_argument('--box', type=int, nargs=4); q.add_argument('--poly'); q.add_argument('--keep', help='이 그림에서만 다르게 지킬 것. 중요한 것부터 쉼표로: "실루엣,무기,색의 무게"'); q.add_argument('--force', action='store_true')
+    q = s.add_parser('rule'); q.add_argument('dir'); q.add_argument('pic'); q.add_argument('--box', type=int, nargs=4)
     q = s.add_parser('room'); q.add_argument('dir'); q.add_argument('names', nargs='+')
     q = s.add_parser('zoom'); q.add_argument('dir'); q.add_argument('name'); q.add_argument('box', type=int, nargs=4)
-    q = s.add_parser('marks'); q.add_argument('dir'); q.add_argument('--box', type=int, nargs=4); a = P.parse_args(); {'new': new, 'zoom': zoom, 'marks': marks, 'room': room}[a.cmd](a)
+    q = s.add_parser('marks'); q.add_argument('dir'); q.add_argument('--box', type=int, nargs=4); a = P.parse_args(); {'new': new, 'rule': rule, 'zoom': zoom, 'marks': marks, 'room': room}[a.cmd](a)

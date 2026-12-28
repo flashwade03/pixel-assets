@@ -94,6 +94,8 @@ def shift(m, dx, dy):
     r = np.zeros_like(m); ys, xs = np.nonzero(m); ys, xs = ys + dy, xs + dx; k = (ys >= 0) & (ys < H) & (xs >= 0) & (xs < W); r[ys[k], xs[k]] = True; return r
 
 
+def oval(cx, cy, rx, ry): return ((_gx - cx) / rx) ** 2 + ((_gy - cy) / ry) ** 2 <= 1   # 가운데와 반지름. 항아리 아가리, 둥근 받침
+def both(m, cx): x = np.arange(W); q = np.round(2 * cx - 1 - x).astype(int); return m | (m[:, np.clip(q, 0, W - 1)] & (q >= 0) & (q < W))   # 한쪽 절반만 그린 모양을 세로줄 x=cx에서 접어 양쪽으로. 점 40의 한가운데서 접으려면 40.5
 def shrink(m): return m & shift(m, 1, 0) & shift(m, -1, 0) & shift(m, 0, 1) & shift(m, 0, -1)
 def grow(m): return m | shift(m, 1, 0) | shift(m, -1, 0) | shift(m, 0, 1) | shift(m, 0, -1)
 def rim(m): return m & ~shrink(m)             # 안쪽 가장자리 한 점

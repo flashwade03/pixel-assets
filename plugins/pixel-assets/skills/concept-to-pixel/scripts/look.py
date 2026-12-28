@@ -3,6 +3,7 @@
 
 python look.py <작가 폴더> [--step 3]           재기. 볼 그림도 함께 낸다. --step을 주면 그 번의 그림을 step_3.png로 남긴다
     디벨롭: compare.png(왼쪽 시안, 오른쪽 내 그림), <확대 이름>.png, over.png(윤곽 겹침), far.png(시안과 다른 곳일수록 밝다), real.png(진짜 게임 화면에 게임 빛으로 시안과 나란히), ref.png(이 게임의 기준 그림 곁에)
+    소품이면 placed.png도 낸다(맵에 띄엄띄엄 놓고 하나 앞에 주인공을 세운 것. 아래는 실눈으로 본 듯 흐린 것. 얼마나 튀는지 본다)
     탐색:   view.png(왼쪽 크게, 오른쪽 위부터 게임 빛, 까만 그림자, 흐린 명암), real.png(게임 화면). 키, 색 수, 반투명만 잰다
 python look.py <작가 폴더> pair x0 y0 x1 y1     한 자리를 크게 견준다 → pair.png
 python look.py <작가 폴더> big x0 y0 x1 y1      내 그림만 게임 바닥 위에, 게임 빛을 입혀, 자 없이 → big.png
@@ -97,7 +98,7 @@ def lone(a, M):
 def lit(G, im, foot, b, z):
     """게임 화면에 세웠을 때 b(그림 속 점)가 보이는 그대로"""
     from stage import compose
-    g = compose(G, 'row', [(im, foot, (G.at, G.y))]); x, y = G.at - foot[0], G.y - foot[1]; return up(g.crop((x + b[0], y + b[1], x + b[2], y + b[3])), z)
+    x, y = G.spot; g = compose(G, 'row', [(im, foot, (x, y))]); x, y = x - foot[0], y - foot[1]; return up(g.crop((x + b[0], y + b[1], x + b[2], y + b[3])), z)
 
 
 class View:
@@ -139,22 +140,22 @@ class View:
             if abs(h - want) > max(TOL['키'][0], want * TOL['키'][1]): bad.append(f'키가 {h}점이다(정한 키 {want:g})')
             if step is not None: s.view(f'step_{step}')
         else:
-            c0, al = S.small(); D = al > .5; b0, b1 = bbox(D), bbox(M); L = lab(blur(flat(s.im, S.bg), .7)); h = b0[3] - b0[1]; tight = TOL['이득'] + (.015 if h < 55 else 0); T = lambda b: f'x {b[0]}~{b[2]} y {b[1]}~{b[3]} (너비÷높이 {(b[2] - b[0]) / (b[3] - b[1]):.2f})'
+            c0, al = S.small(); D = al > .5; b0, b1 = bbox(D), bbox(M); L = lab(blur(flat(s.im, S.bg), .7)); h = b0[3] - b0[1]; tight = TOL['이득'] + (.015 if h < 55 else 0); lim = TOL['겹침'] if h >= 30 else .9; T = lambda b: f'x {b[0]}~{b[2]} y {b[1]}~{b[3]} (너비÷높이 {(b[2] - b[0]) / (b[3] - b[1]):.2f})'
             print(f'키     {b1[3] - b1[1]}점 (외곽선까지), 시안 {b0[3] - b0[1]}점'); print('자리   내 그림', T(b1), ' 시안', T(b0)); out, lack = M & ~fat(D), D & ~fat(M); over = 1 - (out.sum() + lack.sum()) / (D | M).sum(); p, q = np.argwhere(rim(D)).astype(float), np.argwhere(rim(M)).astype(float); d = np.sqrt(((p[:, None] - q[None]) ** 2).sum(-1)); gap = float(np.r_[d.min(0), d.min(1)].mean())
             Q = blur((out | lack) * 1., 1.5); w = []
             for _ in range(3):
                 y, x = np.unravel_index(np.argmax(Q), Q.shape)
                 if Q[y, x] < .3: break
                 w.append(f'({x},{y}) {near(S, x, y)} {"넘친다" if out[max(0, y - 3):y + 4, max(0, x - 3):x + 4].sum() >= lack[max(0, y - 3):y + 4, max(0, x - 3):x + 4].sum() else "모자란다"}'); Q[max(0, y - 9):y + 10, max(0, x - 9):x + 10] = 0
-            print(f'윤곽   겹침 {over * 100:.0f}% (외곽선 한 점은 봐준다. {TOL["겹침"] * 100:.0f}% 이상), 평균 {gap:.1f}점 어긋남 ({TOL["윤곽"]} 이하)' + (', 가장 다른 곳 ' + ' / '.join(w) if w else ''))
-            if over < TOL['겹침'] or gap > TOL['윤곽']: say('윤곽', '윤곽이 시안과 다르다(over.png)' + (': ' + w[0] if w else ''))
+            print(f'윤곽   겹침 {over * 100:.0f}% (외곽선 한 점은 봐준다. {lim * 100:.0f}% 이상), 평균 {gap:.1f}점 어긋남 ({TOL["윤곽"]} 이하)' + (', 가장 다른 곳 ' + ' / '.join(w) if w else ''))
+            if over < lim or gap > TOL['윤곽']: say('윤곽', '윤곽이 시안과 다르다(over.png)' + (': ' + w[0] if w else ''))
             if max(abs(x - y) for x, y in zip(b0, b1)) > max(3, min(TOL['자리'], round(h * .028))): say('윤곽', '전체 크기나 자리가 어긋났다')
             G = groups(S); inner = []; print('비율   (시안의 그 부위를 키우고 옮겨 보며 가장 잘 맞는 데를 찾은 값. 1.00배, 제자리가 맞다)')
             for k, v in G.items():
                 p = np.array([q for n_ in v for q in S.parts[n_]]); q = np.zeros((S.H, S.W), bool); lo, hi = np.floor(p.min(0)).astype(int) - 3, np.ceil(p.max(0)).astype(int) + 3; q[max(0, lo[1]):hi[1], max(0, lo[0]):hi[0]] = 1; (c, kk, dx, dy), c1 = fit(S, L, q); e = ''; more = c - c1
                 if more > tight and (abs(kk - 1) > TOL['배율'] + .001 or max(abs(dx), abs(dy)) > (3 if h >= 110 else 2)):
                     touch, same, area = hold(S, v, D, M)
-                    if touch >= .6 and same >= TOL['겹침'] and .9 <= area <= 1.1: more = 0; e = '<- 크기는 맞다(그 자리의 윤곽이 겹친다). 외곽선이나 명암이 시안과 달라 닮음만 낮다'
+                    if touch >= .6 and same >= lim and .9 <= area <= 1.1: more = 0; e = '<- 크기는 맞다(그 자리의 윤곽이 겹친다). 외곽선이나 명암이 시안과 달라 닮음만 낮다'
                     elif touch < .2 and c < .55: more = 0; inner.append(k); e = '<- 몸 안쪽이라 크기를 못 쟀다. 명암이 시안과 다르니 눈으로 견준다'
                     else: e = f'<- 시안보다 {"크다" if kk > 1.1 else "작다" if kk < .9 else "옮겨졌다"}'; say('비율', f'{k}: 시안의 {kk:.2f}배, ({dx:+d},{dy:+d})만큼 옮겨졌다')
                 elif c1 < TOL['닮음']: e = '<- 모양이나 색이 시안과 다르다'
@@ -179,6 +180,7 @@ class View:
             for k, b in S.get('zooms', {}).items(): s.pair(tuple(b), k)
         weak = M & ~st; print(f'점     색 {n}가지, 강한 부위 밖의 외톨이 점: 이웃 넷과 다른 점 {(f4 & weak).sum() / max(1, weak.sum()) * 100:.1f}%, 여덟과도 다른 점 {int((f8 & weak).sum())}개')
         s.real(); s.ref()
+        if S.prop: s.placed()
         if not s.free and any(q in k for k in s.S.keep for q in ('실루엣', '윤곽')): s.black()
         if note: print('참고(이 그림의 지킬 것에 없어서 어긴 것으로 세지 않는다): ' + ' / '.join(note))
         eye = [k for k in S.keep if not measured([k])] + ([] if s.free else inner)
@@ -188,16 +190,21 @@ class View:
     def real(s):
         """게임 화면에서 본 그대로. 디벨롭은 왼쪽에 시안을 같은 빛, 같은 크기로 함께 세운다"""
         from stage import compose, concept_on
-        G = s.G; y, at, W, H = G.y, G.at, G.W, min(G.H, G.y + 58); z = max(2, round(G.zoom * .75)); m = G.mid
+        G = s.G; at, y = G.spot; W, H = G.W, min(G.H, y + 58); z = max(2, round(G.zoom * .75))
         if s.free: s.save(up(compose(G, 'row', [(s.im, s.foot, (at, y))]).crop((max(0, at - round(W * .255)), 0, min(W, at + round(W * .412)), H)), z), 'real'); return
-        w = bbox(s.M)[2] - bbox(s.M)[0]; d = min((w + 24) // 2, G.w // 2 - 5 - w // 2); g = up(compose(G, 'row', [(s.im, s.foot, (m + d, y))], at), z); s.save(concept_on(g, s.S, 'row', (m - d, y), z, at).crop((max(0, m - d - w // 2 - 16) * z, 0, min(W, m + d + w // 2 + 16) * z, H * z)), 'real')
+        w = bbox(s.M)[2] - bbox(s.M)[0]; d = min((w + 24) // 2, G.w // 2 - 5 - w // 2); e = d + w // 2 + 5; m = min(max(at, e), W - e) if s.S.get('spots') else G.mid; g = up(compose(G, 'row', [(s.im, s.foot, (m + d, y))], at), z); s.save(concept_on(g, s.S, 'row', (m - d, y), z, at).crop((max(0, m - d - w // 2 - 16) * z, 0, min(W, m + d + w // 2 + 16) * z, H * z)), 'real')
 
     def ref(s):
         """이 게임의 확정된 그림 곁에 세워 화풍이 같은지 본다 (왼쪽 기준 그림, 오른쪽 내 그림)"""
         from stage import beside, lineup
-        g = beside(s.G, [('', s.im, s.foot)], s.S.get('height', 60), label=False)
+        g = beside(s.G, [('', s.im, s.foot)], s.S.get('height', 60), label=False, kind=s.S.get('kind'))
         if s.G.refs() and not g: print('기준 그림 곁에 세울 자리가 좁다. game-card/theme.png를 열어 견준다')
         for g in g: s.save(up(lineup(s.G, g[:2], light=s.G.at, label=False)[0], max(2, round(s.G.zoom * .75))), 'ref')
+
+    def placed(s):
+        """맵에 놓고 주인공을 앞에 세운 모습. 아래는 색을 살린 채 흐린 것: 눈이 어디로 먼저 가는지 본다"""
+        from PIL import ImageFilter; from stage import placed
+        p = s.S.get('spots'); ys = [y for _, y in p or []] + [s.G.y]; z = max(2, round(s.G.zoom * .75)); g = up(placed(s.G, s.im, s.foot, spots=p), z); y = max(0, min(ys) - max(s.foot[1], s.G.hero) - round(s.G.H * .12)) * z; g = g.crop((0, y, g.width, min(g.height, (max(ys) + round(s.G.H * .13)) * z))); o = Image.new('RGB', (g.width, g.height * 2 + 8), (255, 255, 255)); o.paste(g, (0, 0)); o.paste(g.filter(ImageFilter.GaussianBlur(z * 3)), (0, g.height + 8)); s.save(o, 'placed')
 
     def big(s, b): z = max(2, min(24, 1500 // (b[2] - b[0]), 1200 // (b[3] - b[1]))); s.save(lit(s.G, s.im, s.foot, b, z), 'big')
 

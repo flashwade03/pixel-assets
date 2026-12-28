@@ -10,8 +10,10 @@ python game.py new <그림 폴더> --plain 480x270 --y 180 --hero 32 [--view sid
     화면이 아직 없는 게임. 민바탕에 주인공 키만 한 그림자를 세운다. 화면이 생기면 다시 만든다
 python game.py add <그림 폴더> fight --shot 싸움.png --at 197,194 [--black … --white …]     보스와 싸우는 화면(체력 줄과 단추까지)
 python game.py add <그림 폴더> crowd --at 172,150 232,204 404,142,1                         작은 적 여럿이 설 자리. 끝의 1은 좌우를 뒤집는다
-python game.py ref <그림 폴더> 진묘수=그림.png [왕=왕.png …] [--box x0 y0 x1 y1] [--why "고른 까닭"]
+python game.py ref <그림 폴더> 문지기=그림.png [왕=왕.png …] [--box x0 y0 x1 y1] [--why "고른 까닭"]
     이 게임에서 사람이 확정한 그림을 기준 그림으로 넣는다(투명 바탕, 1배). 쓰인 색을 뽑아 색표를 새로 만들고, 화면에 세운 game-card/theme.png를 낸다. box는 여러 동작이 이어진 그림에서 한 장만 자를 때
+    소품이면 --kind 소품을 붙인다. 다음 소품을 견줄 때 이 그림이 먼저 곁에 선다
+python game.py hero <그림 폴더> 주인공.png [--box x0 y0 x1 y1]     주인공 한 장(투명 바탕, 1배). 소품 곁에 세워 크기와, 주인공이 묻히지 않는지를 본다. 없으면 잿빛 그림자가 선다
 python game.py show <그림 폴더>     카드를 글로 적고, 자리를 화면 위에 표시한 game-card/check.png를 낸다
 """
 import argparse, os, sys
@@ -49,16 +51,11 @@ def shot(a, d, name):
     return r, im
 
 
-def standin(im, x, y, h, c):
-    """주인공이 설 자리의 그림자"""
-    d = ImageDraw.Draw(im); w = h * .36; d.ellipse((x - h * .11, y - h, x + h * .11, y - h * .76), fill=c); d.polygon([(x - w * .3, y - h * .76), (x + w * .3, y - h * .76), (x + w * .5, y - 1), (x - w * .5, y - 1)], fill=c)
-
-
 def new(a):
     d = os.path.join(a.dir, 'game-card'); p = os.path.join(d, 'card.json')
     if os.path.exists(p) and not a.force: sys.exit(f'{p}이 이미 있다. 화면을 다시 만들려면 --force (적어 둔 글과 기준 그림은 그대로 둔다)')
     old = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}; os.makedirs(d, exist_ok=True); tilt, say = VIEW[a.view]; st = start()
-    if a.like: g = json.load(open(os.path.join(a.like, 'card.json') if os.path.isdir(a.like) else a.like, encoding='utf-8')); st.update({k: g[k] for k in ('keep', 'free', 'quality') if k in g}); print('중요하게 보는 것을 가져왔다:', ', '.join(st['keep']))
+    if a.like: g = json.load(open(os.path.join(a.like, 'card.json') if os.path.isdir(a.like) else a.like, encoding='utf-8')); st.update({k: g[k] for k in ('keep', 'free', 'quality') if k in g}); old = {**{k: g[k] for k in ('props',) if k in g}, **old}; print('중요하게 보는 것을 가져왔다:', ', '.join(st['keep']))
     if a.plain:
         w, h = (int(v) for v in a.plain.lower().split('x')); f = rgb(a.floor or ('#4a4f63' if a.view == 'side' else '#33384c')); b = rgb(a.behind) if a.behind else f if a.view == 'top' else tuple(min(255, v + 40) for v in f)
         im = Image.new('RGB', (w, h), b); g = ImageDraw.Draw(im)
@@ -72,7 +69,7 @@ def new(a):
     if a.span: r['span'] = list(a.span)
     x0, x1 = a.span or (0, im.width); q = np.asarray(im)[max(0, a.y - round(a.hero * 1.2)):max(1, a.y - 3), x0:x1].reshape(-1, 3); c = a.behind or '#%02x%02x%02x' % tuple(int(v) for v in np.median(q, 0))
     j = {'name': a.name or old.get('name', ''), 'hero': a.hero, 'zoom': old.get('zoom') or max(2, round(2040 / im.width)), 'rotate': old.get('rotate', False), 'colors': old.get('colors', 60), 'behind': c, 'tilt': tilt, 'shadow': old.get('shadow', 1),
-         'sizes': old.get('sizes') or {k: f'{round(a.hero * u)}~{round(a.hero * v)}' for k, (u, v) in SIZES.items()}, 'rules': old.get('rules') or {**st['rules'], '시점': say}, 'theme': old.get('theme') or st['theme'], **{k: old[k] for k in ('palette', 'refs') if k in old},
+         'sizes': old.get('sizes') or {k: f'{round(a.hero * u)}~{round(a.hero * v)}' for k, (u, v) in SIZES.items()}, 'rules': old.get('rules') or {**st['rules'], '시점': say}, 'theme': old.get('theme') or st['theme'], **{k: old[k] for k in ('palette', 'refs', 'props') if k in old},
          'keep': old.get('keep') or st['keep'], 'free': old.get('free') or st['free'], 'quality': old.get('quality') or st['quality'], 'stage': {**old.get('stage', {}), 'row': r}}
     open(p, 'w', encoding='utf-8').write(dump(j)); print(p); show(a)
 
@@ -107,15 +104,32 @@ def palette(ims, most=30):
     return {'외곽선': ('#%02x%02x%02x' % line) if share > .3 else '한 가지 색으로 두르지 않는다', **r}
 
 
+def colours(G):
+    """기준 그림의 색표. 소품을 아무리 넣어도 인물의 색이 밀려나지 않게 따로 뽑고, 소품에만 있는 색을 한 줄로 더한다"""
+    I = [(i, v.get('kind')) for _, i, _, v in G.refs()]; body = [i for i, d in I if d != '소품']; P = palette(body or [i for i, _ in I]); hexes = lambda q: [c for x in q.values() if x.startswith('#') for c in x.split()]
+    if not body or len(body) == len(I): return P
+    V = [lab(np.array(rgb(c))) for c in hexes(P)]; more = sorted({c for c in hexes(palette([i for i, d in I if d == '소품'])) if min(np.linalg.norm(lab(np.array(rgb(c))) - v) for v in V) >= 3}, key=lambda c: lum(rgb(c)))
+    return {**P, **({'소품': ' '.join(more)} if more else {})}
+
+
+def clear(p, box):
+    """바탕이 투명한 그림을 몸에 꼭 맞게 잘라 온다"""
+    im = Image.open(p).convert('RGBA'); im = im.crop(box) if box else im
+    if np.asarray(im)[..., 3].min() > 8: sys.exit(f'{p}의 바탕이 투명하지 않다. 몸만 남긴 투명 PNG로 준다')
+    return im.crop(im.getbbox())
+
+
+def hero(a):
+    G = Game(a.dir); im = clear(found(a.dir, a.pic), a.box); f = os.path.join(G.dir, 'hero.png'); im.save(f); print(f'{f}: {im.width}x{im.height}점. 카드의 주인공 키는 {G.hero}점' + (' <- 다르다. 1배 그림인지, 다른 것이 함께 잘렸는지 본다' if abs(im.height - G.hero) > max(3, G.hero * .12) else ''))
+
+
 def ref(a):
     G = Game(a.dir); d = os.path.join(G.dir, 'refs'); os.makedirs(d, exist_ok=True); R = G.j.setdefault('refs', {})
     for t in a.pics:
-        k, p = t.split('=', 1); im = Image.open(p).convert('RGBA'); im = im.crop(a.box) if a.box else im; b = im.getbbox()
-        if np.asarray(im)[..., 3].min() > 8: sys.exit(f'{p}의 바탕이 투명하지 않다. 몸만 남긴 투명 PNG로 준다')
-        im = im.crop(b); f = f'{k}.png'; im.save(os.path.join(d, f)); m = np.asarray(im)[..., 3] > 127; ys = np.where(m.any(1))[0]; low = m[ys.max() - max(2, im.height // 12):].any(0); xs = np.where(low)[0]
-        R[k] = {'file': f'refs/{f}', 'foot': [int((xs.min() + xs.max() + 1) // 2), int(ys.max()) + 1], **({'why': a.why} if a.why else {})}; print(f'{k}: {im.width}x{im.height}점, {len(np.unique(np.asarray(im)[m][:, :3], axis=0))}색')
+        k, p = t.split('=', 1); im = clear(found(a.dir, p), a.box); f = f'{k}.png'; im.save(os.path.join(d, f)); m = np.asarray(im)[..., 3] > 127
+        R[k] = {'file': f'refs/{f}', 'foot': sole(im), **({'kind': a.kind} if a.kind else {}), **({'why': a.why} if a.why else {})}; print(f'{k}: {im.width}x{im.height}점, {len(np.unique(np.asarray(im)[m][:, :3], axis=0))}색')
     if a.drop: [R.pop(k, None) for k in a.drop.split(',')]
-    G.j['palette'] = palette([i for _, i, _, _ in G.refs()]); o = {}
+    G.j['palette'] = colours(G); o = {}
     for k, v in G.j.items():   # 색표와 기준 그림은 테마 바로 뒤에 둔다
         if k in ('palette', 'refs'): continue
         o[k] = v
@@ -157,7 +171,7 @@ def show(a):
     print(f'\n[화면] {G.W}x{G.H}점, 기기에서 {G.zoom}배. 바닥 줄 y {G.y}. 주인공 {G.hero}점. 그림 뒤의 색 {G.get("behind")}. 한 장 {G.get("colors", 60)}색까지'); print('키:', ', '.join(f'{k} {v}' for k, v in G.get('sizes', {}).items())); print('게임 빛:', tone(G.tint()))
     for t, k in (('규칙', 'rules'), ('아트 테마', 'theme'), ('색표', 'palette')):
         if G.get(k): print(f'\n[{t}]'); [print(f'{n}: {v}') for n, v in G.get(k).items()]; E += [n for n, v in G.get(k).items() if blank(v)]
-    print('기준 그림:', ', '.join(G.get('refs', {})) or '없음'); print('\n[시안에서 중요하게 보는 것] 위에 있을수록 중요하다'); [print(f'{i}. {k}: {v}') for i, (k, v) in enumerate(G.keep.items(), 1)]; print('바꿔도 되는 것:', G.get('free') or start()['free'])
+    print('기준 그림:', ', '.join(G.get('refs', {})) or '없음'); print('\n[시안에서 중요하게 보는 것] 위에 있을수록 중요하다'); [print(f'{i}. {k}: {v}') for i, (k, v) in enumerate(G.keep.items(), 1)]; print('바꿔도 되는 것:', G.of('free')); print('소품에서 보는 것' + ('' if 'props' in G.j else '(처음 목록)') + ':', ', '.join(G.of('keep', '소품')), '/ 바꿔도 되는 것:', G.of('free', '소품'))
     on = G.get('measure') or measured(G.keep); print('자동으로 재는 것:', ', '.join(on) or '없음', '/ 눈으로 보는 것:', ', '.join(k for k in G.keep if not measured([k])) or '없음'); print('\n[완성도에서 보는 것]'); [print(f'- {k}: {v}') for k, v in G.quality.items()]
     print(f'\n{f}를 열어 바닥 줄과 키가 맞는지 본다'); E and print('card.json에서 채울 것:', ', '.join(E))
 
@@ -167,5 +181,5 @@ if __name__ == '__main__':
     q = s.add_parser('new'); w = s.add_parser('add')
     for n in (q, w): n.add_argument('dir'); n.add_argument('--shot'); n.add_argument('--zoom', type=float); n.add_argument('--crop', type=int, nargs=4); n.add_argument('--black'); n.add_argument('--white')
     q.add_argument('--y', type=int, required=True); q.add_argument('--hero', type=int, required=True); q.add_argument('--plain'); q.add_argument('--view', choices=list(VIEW), default='top'); q.add_argument('--span', type=int, nargs=2); q.add_argument('--light-x', type=int); q.add_argument('--behind'); q.add_argument('--floor'); q.add_argument('--name'); q.add_argument('--like'); q.add_argument('--force', action='store_true')
-    w.add_argument('what', choices=['fight', 'crowd']); w.add_argument('--at', nargs='+', required=True); w = s.add_parser('ref'); w.add_argument('dir'); w.add_argument('pics', nargs='*'); w.add_argument('--box', type=int, nargs=4); w.add_argument('--why'); w.add_argument('--drop')
-    s.add_parser('show').add_argument('dir'); a = P.parse_args(); {'new': new, 'add': add, 'ref': ref, 'show': show}[a.cmd](a)
+    w.add_argument('what', choices=['fight', 'crowd']); w.add_argument('--at', nargs='+', required=True); w = s.add_parser('ref'); w.add_argument('dir'); w.add_argument('pics', nargs='*'); w.add_argument('--box', type=int, nargs=4); w.add_argument('--why'); w.add_argument('--drop'); w.add_argument('--kind', choices=['소품']); w = s.add_parser('hero'); w.add_argument('dir'); w.add_argument('pic'); w.add_argument('--box', type=int, nargs=4)
+    s.add_parser('show').add_argument('dir'); a = P.parse_args(); {'new': new, 'add': add, 'ref': ref, 'hero': hero, 'show': show}[a.cmd](a)

@@ -27,6 +27,22 @@ One single figure centred, about 80 percent of the canvas height, nothing cut of
 - 바탕은 몸에 없는 진한 단색으로. 그래야 `prep.py`가 깨끗이 걷는다.
 - 한 곳만 모자라면 다시 뽑지 말고 그 그림을 주며 그곳만 고쳐 달라고 한다.
 
+## 소품은 넷을 한 장에
+
+넷을 한 장에 뽑으면 한 장 값에 네 개를 얻고, 빛과 시점이 서로 맞는다. 떼어 낼 때는 `prep.py new … --box`를 쓴다(`props.md`).
+
+```
+Create one square image with FOUR separate props for a [느낌] game, in a 2 by 2 grid. Each nearly fills its own quarter, nothing crosses into another quarter, all four bases at the same height within their quarters. Seen [내려다보는 게임: from above at about 45 degrees, so the TOP FACES of roofs, lids and bases are clearly visible / 옆에서 보는 게임: straight from the side at eye level], light from [the upper left].
+
+Top left: [물건. 재료, 낡은 정도, 이것이 없으면 다른 물건이 되는 것]. Top right: […]. Bottom left: […]. Bottom right: […].
+
+Style: [위 주문 글의 Style 문단 그대로]
+
+On each object only [손이 갈 자리] is detailed; everything else is large quiet planes. Background: solid flat pure magenta #FF00FF everywhere. Do NOT draw any ground, floor tiles, base line or shadow under the objects. No text, no letters.
+```
+
+이 배치로 두 장을 뽑아 여덟 개를 얻은 적이 있다. 그때 "땅에 서 있다"고 적었더니 석탑과 정자 밑에 돌바닥 띠가 딸려 나왔고, 거의 정면에서 본 그림이라 내려다보는 게임에 세우니 스티커처럼 납작했다. 그래서 시점과 바닥 문장을 고쳐 적었다. 고친 글로는 아직 뽑아 보지 않았으니 첫 장을 보고 더 고친다.
+
 ## 도구
 
 ```

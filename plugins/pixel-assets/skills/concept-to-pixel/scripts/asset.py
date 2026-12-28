@@ -5,13 +5,18 @@
 import json, os, sys
 sys.dont_write_bytecode = True
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 try: import signal; signal.signal(signal.SIGPIPE, signal.SIG_DFL)   # | head로 끊어도 조용히 끝난다
 except (AttributeError, ValueError): pass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ART = os.path.join(HERE, '..', 'assets')
+
+
+def found(d, p):
+    """그림의 길. 지금 있는 폴더에 없으면 d에서부터 찾는다"""
+    return p if os.path.exists(p) else os.path.join(d, p)
 
 
 def climb(d, test):
@@ -44,19 +49,29 @@ class Game:
         r = climb(d, lambda p: next((q for q in (os.path.join(p, 'game-card'), p) if os.path.exists(os.path.join(q, 'card.json'))), None))
         if not r: sys.exit(f'게임 카드(game-card/card.json)를 찾지 못했다: {d}. 먼저 game.py new로 그림 폴더에 만든다 (references/game.md)')
         s.dir = r; s.path = os.path.join(r, 'card.json'); s.j = json.load(open(s.path, encoding='utf-8')); s._s = {}; q = s.stage['row']; s.H, s.W = s.scene('row')[0].shape[:2]
-        s.y = q['y']; s.x0, s.x1 = q.get('span', (0, s.W)); s.mid, s.w = (s.x0 + s.x1) // 2, s.x1 - s.x0; s.at = q.get('light_x', s.mid); s.hero = s.get('hero', 40); s.k = max(1, round(s.H / 135)); s.name_y = q.get('label_y', min(s.y + 43, s.H - 19 * s.k)); s.zoom = s.get('zoom') or max(2, round(2040 / s.W)); s.bg = rgb(s.get('behind', '#23263e'))
+        s.y = q['y']; s.x0, s.x1 = q.get('span', (0, s.W)); s.mid, s.w = (s.x0 + s.x1) // 2, s.x1 - s.x0; s.at = q.get('light_x', s.mid); s.hero = s.get('hero', 40); s.k = max(1, round(s.H / 135)); s.name_y = q.get('label_y', min(s.y + 43, s.H - 19 * s.k)); s.zoom = s.get('zoom') or max(2, round(2040 / s.W)); s.bg = rgb(s.get('behind', '#23263e')); s.spot = s.at, s.y   # spot: 그림 하나를 놓고 볼 자리
 
     @property
     def stage(s): return s.j['stage']
     @property
-    def keep(s): return s.get('keep') or start()['keep']
+    def keep(s): return s.of('keep')
     @property
     def quality(s): return s.get('quality') or start()['quality']
     @property
     def themed(s): return any(v and not blank(v) for v in s.get('theme', {}).values())
     def get(s, k, d=None): return s.j.get(k, d)
+    def of(s, k, kind=None):
+        """지킬 것(keep)과 바꿔도 되는 것(free). 소품은 카드의 props에서, 거기 없으면 start.json의 처음 목록에서 온다"""
+        return (s.get('props', {}).get(k) or start()['props'][k]) if kind == '소품' else s.get(k) or start()[k]
     def save(s):
         with open(s.path, 'w', encoding='utf-8') as f: f.write(dump(s.j))
+
+    def body(s):
+        """곁에 세울 주인공: (그림, 발밑). game.py hero로 넣은 것이 없으면 키만 맞춘 잿빛 그림자"""
+        p = os.path.join(s.dir, 'hero.png')
+        if os.path.exists(p): im = Image.open(p).convert('RGBA')
+        else: im = Image.new('RGBA', (s.hero, s.hero)); standin(im, s.hero / 2, s.hero, s.hero, (176, 182, 200, 255))
+        return im, sole(im)
 
     def refs(s):
         """기준 그림: (이름, 그림, 발밑, 카드에 적힌 것)"""
@@ -70,12 +85,22 @@ class Game:
 
     def tint(s):
         """그림이 서는 자리에서 게임이 색을 몇 배로 바꾸는가"""
-        M = s.scene('row')[1]; return M[max(0, s.y - s.hero):s.y, max(0, s.at - 12):s.at + 12].mean((0, 1))
+        M = s.scene('row')[1]; x, y = s.spot; return M[max(0, y - s.hero):y, max(0, x - 12):x + 12].mean((0, 1))
 
     def patch(s, w, h):
         """화면에서 w x h만큼. 그림을 얹어 볼 바탕"""
-        im = Image.fromarray(s.scene('row')[0].astype(np.uint8)); x = max(0, s.at - (w + 1) // 2); y = max(0, s.y + 18 - h)
+        im = Image.fromarray(s.scene('row')[0].astype(np.uint8)); x, y = s.spot; x = max(0, x - (w + 1) // 2); y = max(0, y + 18 - h)
         c = im.crop((x, y, min(im.width, x + w), min(im.height, y + h))); o = Image.new('RGB', (w, h), s.bg); o.paste(c, (0, 0)); return o
+
+
+def sole(im):
+    """발밑: 그림 맨 아래 몇 줄의 가운데와 바닥"""
+    m = np.asarray(im)[..., 3] > 127; y = int(np.where(m.any(1))[0].max()); x = np.where(m[y - max(2, im.height // 12):].any(0))[0]; return [int((x.min() + x.max() + 1) // 2), y + 1]
+
+
+def standin(im, x, y, h, c):
+    """주인공이 설 자리의 그림자"""
+    d = ImageDraw.Draw(im); w = h * .36; d.ellipse((x - h * .11, y - h, x + h * .11, y - h * .76), fill=c); d.polygon([(x - w * .3, y - h * .76), (x + w * .3, y - h * .76), (x + w * .5, y - 1), (x - w * .5, y - 1)], fill=c)
 
 
 def start(): return json.load(open(os.path.join(ART, 'start.json'), encoding='utf-8'))
@@ -87,10 +112,13 @@ class Asset:
         s.dir = find(d); s.path = os.path.join(s.dir, 'asset.json'); s.j = json.load(open(s.path, encoding='utf-8')); s.game = Game(os.path.join(s.dir, s.j.get('card', '')))
         s.W, s.H = s.j['canvas']; s.foot = s.j['foot']; s.sc = s.j['scale']; s.ox, s.oy = s.j['offset']; s.bg = s.game.bg
         s.parts = {k: v for k, v in s.j.get('parts', {}).items()}; s.brief = os.path.join(s.dir, 'brief'); s._cut = None
+        if s.get('spots'): s.game.spot = tuple(s.j['spots'][0])   # 놓일 자리가 정해진 소품
 
     def get(s, k, d=None): return s.j.get(k, d)
     @property
-    def keep(s): return s.get('keep') or list(s.game.keep)   # 이 그림에서 지킬 것의 이름. 위에서부터 중요하다
+    def prop(s): return s.get('kind') == '소품'
+    @property
+    def keep(s): return s.get('keep') or list(s.game.of('keep', s.get('kind')))   # 이 그림에서 지킬 것의 이름. 위에서부터 중요하다
     def save(s):
         with open(s.path, 'w', encoding='utf-8') as f: f.write(dump(s.j))
 
