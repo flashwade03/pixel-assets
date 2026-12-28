@@ -1,0 +1,14 @@
+{
+  "name": "pixel-assets",
+  "owner": { "name": "flashwade03" },
+  "metadata": { "description": "시안 한 장을 게임에 바로 세울 도트 그림으로 만드는 플러그인" },
+  "plugins": [
+    {
+      "name": "pixel-assets",
+      "source": "./plugins/pixel-assets",
+      "description": "시안 한 장을 게임에 바로 세울 1배 도트 그림으로 만든다. 게임마다 게임 카드(진짜 화면, 아트 테마, 개발자가 중요하게 보는 것)를 두고 거기에 맞춰 그린다.",
+      "category": "design",
+      "keywords": ["pixel-art", "game-assets", "sprite", "concept-art"]
+    }
+  ]
+}
