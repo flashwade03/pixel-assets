@@ -6,7 +6,7 @@
 
 **claude.ai 계정** (웹, 앱, 클라우드 대화)
 
-1. https://claude.ai/customize/plugins 에서 **Add → Add marketplace**를 누르고 `flashwade03/pixel-assets`를 넣습니다. 비공개 저장소라서 GitHub 연결이나 Claude GitHub App을 물으면 이 저장소를 허락합니다.
+1. https://claude.ai/customize/plugins 에서 **Add → Add marketplace**를 누르고 `flashwade03/pixel-assets`를 넣습니다.
 2. 목록에 나온 플러그인을 열어 **Add**를 누릅니다.
 3. **Sync automatically**를 켭니다. 새 판을 바로 받고 싶으면 **Check for updates**를 누릅니다.
 

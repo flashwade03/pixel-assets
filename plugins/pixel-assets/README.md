@@ -42,4 +42,4 @@ claude.ai의 플러그인 화면에서 **Add → Add marketplace**로 `flashwade
 
 파이썬 3에 numpy와 pillow가 있어야 합니다. 시안을 대신 주문할 때만 Node와 구글 API 열쇠가 쓰이고, 먼저 값을 말하고 허락을 받습니다. 움직임(애니메이션), 카메라, 게임에 넣는 코드, 바닥과 벽처럼 이어 붙이는 배경은 다루지 않습니다.
 
-이름표 글자는 Galmuri14에서 떴습니다(SIL Open Font License 1.1, `skills/concept-to-pixel/assets/labels-LICENSE.txt`). 보기 그림 세 장은 이 방법을 처음 만든 게임의 그림입니다.
+이름표 글자는 Galmuri14에서 떴습니다(SIL Open Font License 1.1, `skills/concept-to-pixel/assets/labels-LICENSE.txt`).
