@@ -274,7 +274,7 @@ def _hum(l0, l1, seed, n=7):
 
 
 def blot(part, size=30, seed=1):
-    """온 그림에 흩어진 얼룩. 넓이의 part쯤(.2면 5분의 1)을 덮고, 얼룩 하나가 size점쯤이고, 이음새에서도 이어진다. 돌 겉의 바랜 자리, 이끼가 낀 데, 눈이 남은 데. seed를 바꾸면 자리가 바뀐다"""
+    """온 그림에 흩어진 얼룩. 넓이의 part쯤(.2면 5분의 1)을 덮고, 얼룩 하나가 size점쯤이고, 이음새에서도 이어진다. 돌 겉의 바랜 자리, 물때가 낀 데, 눈이 남은 데(이끼는 tufts). seed를 바꾸면 자리가 바뀐다"""
     o = _hum(size * 1.2, size * 4, seed, 24) + .22 * _hum(max(4, size / 5), max(7, size / 2), seed + 50, 12); m = o >= np.quantile(o, 1 - part)
     for v in (True, False):   # 부스러기를 지우고 작은 구멍을 메운다
         for q in _parts(m == v):
@@ -314,6 +314,20 @@ def along(m, s, w=1, seed=0):
             e[b] = np.where(_near(x[l] - x[j], W, 'x') * dy > _near(y[l] - y[j], H, 'y') * dx, R[0, z], R[1, z])[b] * w / 2 * np.sin(np.pi * (i + .5) / n) ** .5
         r |= d <= e
     return r
+
+
+def tufts(G, n=12, size=20, seed=1):
+    """벌어진 틈 G의 한쪽 변에 기대어 앉은 무더기를 n개까지: 이끼, 마른 풀, 쓸려 온 낙엽. 하나가 size점쯤이고, 크기가 다른 작은 덩이 여덟이 변을 따라 겹쳐 끝으로 갈수록 작다
+    무더기끼리 떨어져 있어 덩굴처럼 이어지지 않고, 건너편의 까만 줄은 남는다. 좁은 틈은 건너뛰니 넓게 벌어진 데가 모자라면 n보다 적게 나온다"""
+    q = shrink(G); z = blot(.5, 40, seed + 5); e = np.argwhere(q & (~shift(q, 1, 1) & z | ~shift(q, -1, -1) & ~z)); g = np.random.default_rng(seed); h = size / 2; P = []; M = G & False
+    far = lambda p, q: np.hypot(_near(q[..., 1] - p[1], W, 'x'), _near(q[..., 0] - p[0], H, 'y'))
+    for p in e[g.permutation(len(e))]:
+        if len(P) == n: break
+        d = far(p, e)
+        if (d < h).sum() < 1.4 * h or any(far(p, o) < .9 * size for o in P): continue
+        P.append(p)
+        for i in g.permutation(np.nonzero(d < h)[0])[:8]: r = (.34 * h - .25 * d[i]) * g.uniform(.6, 1.1); x, y = e[i][::-1] + .5 + g.uniform(-.15, .15, 2) * h; M |= oval(x, y, r * 1.4, r * .7)
+    return M & grow(grow(G)) & ~(rim(M) & blot(.35, 2, seed + 9))   # 돌 위로는 두 점까지만 번지고, 변은 군데군데 이가 빠진다
 
 
 def below(s):
