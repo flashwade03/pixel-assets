@@ -119,11 +119,17 @@ def times(card, on, W, H, wrap):
     K = card.back(on)[3]; return max(K.sum() / (W * H), K.any(0).sum() / W) if wrap == 'xy' else card.W / W if wrap == 'x' else card.H / H if wrap else 1
 
 
+def covers(card, on, W, H):
+    """이어지는 한 장이 깔리는 자리를 다 덮는가. 그러면 같은 금이 한 화면에 두 번 보이지 않는다"""
+    K = card.back(on)[3]; return bool(W >= K.any(0).sum() and H >= K.any(1).sum())
+
+
 def ripple(c, q):
     """색의 출렁임: 흐린 명암이 얼마나 넓게 퍼져 있나"""
     return float(soft(lab(c), 1.5, '')[q][:, 0].std())
 
 
+def toward(u): h = np.degrees(np.arctan2(u[2], u[1])); return min((('붉은', 29), ('노란', 105), ('초록', 145), ('청록', 195), ('파란', 262), ('보라', 315)), key=lambda v: abs((h - v[1] + 180) % 360 - 180))[0]   # 색이 어느 쪽으로 기울었나
 def blurred(im, z): return im.filter(ImageFilter.GaussianBlur(z * 3))
 def over(*I):
     o = Image.new('RGB', (max(i.width for i in I), sum(i.height + 8 for i in I) - 8), (255, 255, 255)); y = 0
@@ -143,13 +149,15 @@ def check(V, step=None):
     for k, im in L:
         for ax, q in ((1, 'x'), (0, 'y')):
             if q in wrap and seam(np.asarray(im), ax) > 1.3: print(f'이음새 {k + "의 " if k else ""}{side_[q]} 맞닿는 줄이 곁의 줄보다 튄다. repeat.png의 눈금 자리에서 끊겨 보이는지 본다')
-    E, M, A, K = G.back(S.get('on')); k = times(G, S.get('on'), W, H, wrap)
-    if wrap == 'xy' or k >= 2: P = spots(a, wrap, max(2.5, G.hero / 10)) if V.M.all() else []; print(f'되풀이 한 화면에 {k:.1f}번쯤 깔린다' + (f'. 줄지어 보일 자리: {" / ".join(f"({x},{y}) {w}" for x, y, w in P)}. repeat.png의 흐린 쪽에서 본다' if P else ''))
+    E, M, A, K = G.back(S.get('on')); k = times(G, S.get('on'), W, H, wrap); big = wrap == 'xy' and covers(G, S.get('on'), W, H)
+    if big: print(f'되풀이 한 화면에 {k:.1f}번쯤 깔린다. 한 장이 화면보다 커서 같은 자리가 두 번 보이지 않는다. 센 것이 모여 있고 쉬는 자리가 있는지 laid.png에서 본다')
+    elif wrap == 'xy' or k >= 2: P = spots(a, wrap, max(2.5, G.hero / 10)) if V.M.all() else []; print(f'되풀이 한 화면에 {k:.1f}번쯤 깔린다' + (f'. 줄지어 보일 자리: {" / ".join(f"({x},{y}) {w}" for x, y, w in P)}. repeat.png의 흐린 쪽에서 본다' if P else ''))
     D = concept(S, 1); q = D[..., 3] > 127
     if q.any() and S.get('track') != '탐색' and '색' in (G.get('measure') or measured(S.keep)):
-        c, m = lab(D[q][:, :3]).mean(0), lab(a[V.M][:, :3]).mean(0); u = m - c; print(f'색     밝기 {m[0]:.0f} (시안 조각 {c[0]:.0f}), 색 {n}가지')
+        T = tint(S); c, m, e = [lab(v[:, :3]).mean(0) for v in (D[q], a[V.M], a[V.M][:, :3] * T)]; u, w = m - c, e - c; far = [np.hypot(*v[1:]) for v in (u, w)]; print(f'색     밝기 {m[0]:.0f} (시안 조각 {c[0]:.0f}), 색 {n}가지')
+        if abs(T - 1).max() > .03: print(f'물듦   시안과의 색 차이 {far[0]:.1f}, 게임 빛을 받은 뒤에는 {far[1]:.1f}' + (f'({toward(w)} 쪽)' if far[1] >= 1 else '') + f'. {FAR["물듦"]}를 넘으면 딴 색으로 보인다')
         if u[0] > FAR['밝기'][1] or u[0] < -FAR['밝기'][0]: bad.append(f'시안 조각보다 {"밝다" if u[0] > 0 else "어둡다"}')
-        if np.hypot(u[1], u[2]) > FAR['물듦']: bad.append('시안 조각과 색이 다르다')
+        if min(far) > FAR['물듦']: bad.append('시안 조각과 색이 다르다')   # 빛을 헤아려 거꾸로 칠한 그림은 그린 대로는 다르고 빛 뒤에 맞는다
     else: print(f'색     {n}가지')
     new = screen(G, under(S) + [(S, V.pic)]); q = K & (M.max(-1) > .3) & (np.abs(new - E).max(-1) > 0)
     if q.mean() > .02 and G.stage.get(S.get('on'), {}).get('light') and not G.stage[S.get('on')].get('area'): q = K & (M.max(-1) > .3); old = G.scene(S.get('on'))[0]; r, r0 = ripple(new, q), ripple(old, q); print(f'출렁임 {r:.1f} (지금 게임의 그 자리는 {r0:.1f}). 클수록 배경이 튀어 그 앞의 것이 묻힌다. 밝기는 지금의 {lum(new[q].mean(0)) / max(lum(old[q].mean(0)), 1):.1f}배')
